@@ -1,0 +1,24 @@
+namespace pig
+
+
+
+/// Plays an afternoon with the pig and prints what it does.
+pub fn main() needs { std.sys.Host } fails { std.sys.IoError } {
+    let none = Senses {}
+    let words = ["klepnięcie w grzbiet", "przytrzymane przednie nóżki", "przycisk na obroży", "klepnięcie w grzbiet", "butelka w buzi", "ręka przy nosku", "palec na nosku", "nikt się nie bawi", "klepnięcie śpiącej", "przycisk na obroży"]
+    let raws = [Senses { back: true }, Senses { stall: true }, Senses { button: true }, Senses { back: true }, Senses { mouth: true }, Senses { near: true }, Senses { near: true, touch: true }, none, Senses { back: true }, Senses { button: true }]
+    let holds: [u32; 10] = [20, 20, 20, 20, 300, 500, 300, 4500, 20, 20]
+    let p = Pig {}
+    let now: u32 = 0
+    for i in 0..words.len() {
+        std.sys.Stdio.write_out("\n> ${words[i]}\n")?
+        for k: u32 in 0..holds[i] + 300 {
+            let before = p.brain.mood
+            let a = p.tick(if k < holds[i] { raws[i] } else { none }, HOME)
+            if p.brain.mood != before || !(a.clip is .None | .Hush) {
+                std.sys.Stdio.write_out("  ${now / HZ}.${now / 10 % 10} s  ${p.brain.mood}  ${a.clip}\n")?
+            }
+            now += 1
+        }
+    }
+}

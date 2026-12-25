@@ -1,0 +1,56 @@
+namespace pig
+
+/// Ticks per second. The hardware calls `Pig.tick` this often and that is the pig's only clock.
+pub const HZ: u32 = 100
+
+/// How many equal readings in a row it takes to believe a sensor (30 ms).
+pub const SURE: u32 = 3
+
+/// What the pig feels. One nose electrode gives two levels: a hand close to it, and a hand on it.
+@repr(C) @derive(Copy, Eq, Hash, Show)
+pub struct Senses {
+    pub back: bool = false,
+    pub near: bool = false,
+    pub touch: bool = false,
+    pub mouth: bool = false,
+    pub button: bool = false,
+    pub stall: bool = false,
+}
+
+/// The wire format of one reading: bit 0 back, 1 near, 2 touch, 3 mouth, 4 button, 5 stall.
+/// Bit 6 is the TRY-ME position of the belly switch and is not a sense.
+pub fn Senses.from_bits(w: u32) -> Senses {
+    Senses { back: w & 1 != 0, near: w & 2 != 0, touch: w & 4 != 0, mouth: w & 8 != 0, button: w & 16 != 0, stall: w & 32 != 0 }
+}
+
+/// A debounced input: the level we believe, and how long the reading has disagreed with it.
+@repr(C) @derive(Copy, Eq, Hash, Show)
+pub struct Key { pub on: bool = false, pub doubt: u32 = 0 }
+
+pub fn Key.feed(k: Key, raw: bool) -> Key {
+    if raw == k.on { Key { on: k.on, doubt: 0 } }
+    else if k.doubt + 1 >= SURE { Key { on: raw, doubt: 0 } }
+    else { Key { on: k.on, doubt: k.doubt + 1 } }
+}
+
+/// All the inputs, debounced.
+@repr(C) @derive(Copy, Eq, Hash, Show)
+pub struct Skin {
+    pub back: Key = Key {},
+    pub near: Key = Key {},
+    pub touch: Key = Key {},
+    pub mouth: Key = Key {},
+    pub button: Key = Key {},
+    pub stall: Key = Key {},
+}
+
+pub fn Skin.feed(k: Skin, raw: Senses) -> Skin {
+    Skin {
+        back: k.back.feed(raw.back), near: k.near.feed(raw.near), touch: k.touch.feed(raw.touch),
+        mouth: k.mouth.feed(raw.mouth), button: k.button.feed(raw.button), stall: k.stall.feed(raw.stall),
+    }
+}
+
+pub fn Skin.senses(k: Skin) -> Senses {
+    Senses { back: k.back.on, near: k.near.on, touch: k.touch.on, mouth: k.mouth.on, button: k.button.on, stall: k.stall.on }
+}

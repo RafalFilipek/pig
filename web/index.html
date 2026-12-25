@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>Symulator świnki</title>
+<meta name="claude:search" content="Symulator interaktywnej zabawki-świnki. Klepiesz ją po grzbiecie, karmisz butelką, dotykasz noska, a sterownik napisany w Blood i skompilowany do WebAssembly porusza nóżkami, noskiem i wybiera dźwięki. Różowa scena z rysunkową świnką, przyciski czujników i wykres silników.">
+<meta name="viewport" content="width=device-width">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--wall:light-dark(#ffc2cf,#4a1730);--floor:light-dark(#e8637f,#7d2645);--bg:light-dark(#fff,#210a16);--ink:light-dark(#3a0d1f,#ffe6ec);--hot:light-dark(#b3123f,#ff7d9d);--soft:light-dark(#ffe6ec,#431529)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:500 17px/1.45 'Baloo 2',system-ui,sans-serif;overflow-x:clip}
+.in{max-width:900px;margin:auto;padding-inline:16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<style>
+#stage{background:linear-gradient(var(--wall) 74%,var(--floor) 74%)}
+#stage h1{margin:0;padding-top:14px;font-size:clamp(30px,7vw,44px);line-height:1.05}
+#say{margin:4px 0 0;min-height:1.45em}
+#pig{display:block;width:100%;max-height:56vh;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#pig [data-s]{cursor:pointer}#off{transition:opacity .4s}
+</style>
+<section id="stage"><div class="in"><h1 id="mood">Świnka</h1><p id="say" aria-live="polite">Poklep ją po grzbiecie.</p>
+<svg id="pig" viewBox="0 0 640 380" role="img" aria-label="Świnka z zaznaczonymi czujnikami">
+<g id="marks" fill="#fff" opacity=".45"></g>
+<ellipse cx="310" cy="342" rx="190" ry="14" fill="#3a0d1f" opacity=".22"/>
+<g id="all">
+ <g fill="#d9718a"><path id="l1" d="M205 250h44v82q0 8-8 8h-28q-8 0-8-8z"/><path id="l3" d="M345 250h44v82q0 8-8 8h-28q-8 0-8-8z"/></g>
+ <path d="M130 205q-42-6-34-38 8-22 27-9 13 14-5 22" fill="none" stroke="#e58aa0" stroke-width="11" stroke-linecap="round"/>
+ <g data-s="1"><ellipse cx="270" cy="205" rx="152" ry="104" fill="#f7a8b8"/><path d="M126 238a152 104 0 0 0 288 0q-140 46-288 0z" fill="#ec8fa4"/><path d="M165 145q95-60 200-12" fill="none" stroke="#ffd3dc" stroke-width="12" stroke-linecap="round"/></g>
+ <g data-s="32" fill="#f2999f"><path id="l2" d="M165 262h48v72q0 9-9 9h-30q-9 0-9-9z"/><path id="l4" d="M315 262h48v72q0 9-9 9h-30q-9 0-9-9z"/></g>
+ <g id="head">
+  <path d="M372 96q-6-62 30-72 32 24 24 66z" fill="#e58aa0"/>
+  <ellipse cx="428" cy="176" rx="104" ry="98" fill="#f9b3c1"/><path d="M340 228a104 98 0 0 0 178 0q-86 40-178 0z" fill="#ee96aa"/>
+  <path d="M342 92q-56-6-62 42 34 42 88 6z" fill="#e87f98"/>
+  <g id="open"><ellipse cx="440" cy="150" rx="15" ry="19" fill="#3a0d1f"/><circle cx="446" cy="143" r="5.5" fill="#fff"/></g>
+  <path id="shut" d="M422 152q18 16 36 0" fill="none" stroke="#3a0d1f" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="418" cy="196" rx="19" ry="12" fill="#f07f98" opacity=".6"/>
+  <path d="M468 222q20 16 40-4" fill="none" stroke="#8e2745" stroke-width="6" stroke-linecap="round"/>
+  <g id="bottle" transform="rotate(12 506 226)"><path d="M504 218l22-3v22l-22-3z" fill="#f4c97a"/><rect x="526" y="207" width="12" height="38" rx="3" fill="#b3123f"/><rect x="538" y="204" width="76" height="44" rx="12" fill="#fff"/><rect x="556" y="210" width="58" height="32" rx="8" fill="#ffe6ec"/></g>
+  <g data-s="2"><circle cx="545" cy="176" r="58" fill="#fff" opacity=".22"/></g>
+  <g id="snout" data-s="6"><ellipse cx="514" cy="180" rx="36" ry="32" fill="#e87f98"/><ellipse cx="518" cy="176" rx="29" ry="25" fill="#f39ab0"/><ellipse cx="509" cy="177" rx="5" ry="9" fill="#8e2745"/><ellipse cx="528" cy="177" rx="5" ry="9" fill="#8e2745"/></g>
+ </g>
+ <path d="M352 108q-28 82 34 164" fill="none" stroke="#b3123f" stroke-width="17" stroke-linecap="round"/>
+ <g data-s="16"><circle cx="353" cy="206" r="26" fill="transparent"/><circle cx="353" cy="206" r="16" fill="#fff"/><circle id="led" cx="353" cy="206" r="9" fill="#b3123f"/></g>
+</g>
+<text id="fx" x="560" y="70" font-size="34" font-weight="700" fill="var(--ink)" text-anchor="middle"></text>
+</svg></div></section>
+<style>
+#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding-block:18px 8px}
+button{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:14px;min-height:52px;padding:8px 14px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button.on,button[aria-pressed=true]{background:var(--hot);color:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:8px 22px;padding-block:8px}.set{display:flex;gap:4px;align-items:center}.set button{min-height:44px}
+#trace{display:block;width:100%;height:150px}.k{margin:14px 0 2px;font-weight:700;font-size:20px}small{font-size:15px}
+</style>
+<main class="in"><div id="keys"></div><small>Przytrzymaj przycisk albo dotknij świnki. Kichnięcie wymaga 3 s z ręką przy nosku, buziak 2 s dotyku.</small>
+<div class="row"><div class="set" id="power" role="group" aria-label="Przełącznik na brzuchu"></div><div class="set" id="speed" role="group" aria-label="Tempo czasu"></div><div class="set"><button id="sound" aria-pressed="true">Dźwięk</button></div></div>
+<p class="k">Co dostają silniki</p><canvas id="trace" role="img" aria-label="Moc silnika nóżek i noska z ostatnich 8 sekund"></canvas>
+<p><small>Decyzje podejmuje sterownik napisany w Blood, w tym samym pliku WebAssembly, z którego powstaje kod na mikrokontroler. Strona udaje tylko czujniki, silniki i głośnik; dźwięki są zastępcze.</small></p></main>
+<script>{
+const WASM="@@WASM@@";
+const $=i=>document.getElementById(i),calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const KEYS=[[1,"Klepnij w grzbiet"],[2,"Ręka przy nosku"],[6,"Dotknij noska"],[8,"Butelka"],[16,"Przycisk na obroży"],[32,"Zablokuj nóżki"]];
+const MOODS=[["Czeka","Poklep ją po grzbiecie."],["Idzie na spacer","Spróbuj zablokować jej nóżki."],["Tańczy","Do przodu, do tyłu, w rytmie."],["Wącha","Trzymaj rękę dalej, zaraz kichnie."],["Kicha","Na zdrowie!"],["Przytula się","Nie puszczaj noska."],["Daje buziaka","Należał się."],["Je","Zabierz butelkę, kiedy zechcesz."],["Prosi o uwagę","Zostawiona sama w końcu zaśnie."],["Śpi","Budzi ją tylko przycisk na obroży."],["Au!","Silnik nóżek stanął w 30 ms. Ruszy po nowym klepnięciu."],["Tryb zmieniony","Teraz klepnięcie zaczyna"]];
+const FX=["","","Chrum!","Kwiii!","Chrr…","Niuch niuch","A psik!","Mmm…","Cmok!","Mniam","♪ ♫","Au!","Spacer!","Taniec!"];
+let e,p=65280,down=new Map(),power="ON",speed=1,held=0,least=0,legs=0,snout=0,phase=0,fxAt=0,now=0,off=false,mood=0,sound=true,ac;
+const trace=[];
+
+const bin=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
+WebAssembly.instantiate(bin,{}).then(r=>{e=r.instance.exports;requestAnimationFrame(frame)},()=>{$("mood").textContent="Brak WebAssembly";$("say").textContent="Ta przeglądarka nie uruchomi sterownika."});
+const boot=()=>{new Uint8Array(e.memory.buffer,p,256).fill(0);off=false;legs=snout=0};
+
+function tone(at,f,to,len,type,vol){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(bus);o.start(t);o.stop(t+len)}
+function hiss(at,len,f,vol){const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0),q=ac.createBiquadFilter(),g=ac.createGain();for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);n.buffer=b;q.type="bandpass";q.frequency.value=f;g.gain.value=vol;n.connect(q).connect(g).connect(bus);n.start(ac.currentTime+at)}
+let bus;
+function play(c){
+  if(!ac||!sound)return;
+  if(bus)bus.disconnect();bus=ac.createGain();bus.gain.value=.5;bus.connect(ac.destination);
+  if(c===2){tone(0,190,120,.16,"sawtooth",.3);tone(.2,230,130,.2,"sawtooth",.3)}
+  if(c===3){tone(0,420,900,.35,"sawtooth",.2);tone(.4,800,380,.45,"sawtooth",.2)}
+  if(c===4){tone(0,70,95,1,"sawtooth",.3);tone(1.3,300,180,.8,"sine",.12)}
+  if(c===5){hiss(0,.12,1800,.7);hiss(.2,.12,2000,.7);hiss(.4,.12,2200,.7)}
+  if(c===6){tone(0,300,520,.35,"sawtooth",.15);hiss(.42,.3,1400,1.4);tone(.42,600,150,.25,"square",.15)}
+  if(c===7)for(let i=0;i<8;i++)tone(i*.12,130,115,.1,"triangle",.4);
+  if(c===8){tone(0,500,1300,.12,"sine",.5);hiss(.12,.05,3000,.8)}
+  if(c===9)for(let i=0;i<3;i++)tone(i*.35,260,520,.18,"sine",.4);
+  if(c===10){const m=[523,659,784,659,587,698,880,698];for(let i=0;i<24;i++){tone(i*.48,m[i%8],m[i%8],.3,"triangle",.35);tone(i*.48+.24,131,131,.14,"square",.1)}}
+  if(c===11)tone(0,900,250,.5,"sawtooth",.35);
+  if(c===12){tone(0,392,392,.15,"triangle",.5);tone(.18,523,523,.3,"triangle",.5)}
+  if(c===13){tone(0,523,523,.12,"triangle",.5);tone(.14,659,659,.12,"triangle",.5);tone(.28,784,784,.3,"triangle",.5)}
+}
+function tick(){
+  now++;
+  if(power==="OFF"){legs=snout=0}
+  else if(off){ // Only the collar button reaches a chip in deep sleep.
+    if(held&16)off=false;
+  }
+  if(power!=="OFF"&&!off){
+    const a=e.pig_tick(p,held|(power==="SKLEP"?64:0));
+    legs=a<<24>>24;snout=a>>>8&255;const c=a>>>16&255;
+    if(c>1){$("fx").textContent=FX[c];fxAt=now;play(c)}else if(c===1&&bus){bus.disconnect();bus=null}
+    off=(a>>>24&1)===1;
+  }
+  if(least>0&&--least===0)gather();
+  phase+=legs/60*.12;trace.push([legs,snout]);if(trace.length>800)trace.shift();
+}
+function gather(){held=0;for(const s of down.values())held|=s;for(const b of $("keys").children)b.classList.toggle("on",(held&b.dataset.s)==b.dataset.s)}
+function press(id,s){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume();down.set(id,s);least=0;gather()}
+function release(id){if(down.delete(id))least=8*speed}
+
+let last=0,debt=0,shown="";
+function frame(t){
+  debt=Math.min(debt+(t-last)/10*speed,60*speed);last=t;while(debt>=1){tick();debt--}
+  draw();requestAnimationFrame(frame)
+}
+function draw(){
+  const m=e.pig_mood(p);mood=m&255;const dance=m>>8&1;
+  let [h,s]=MOODS[mood];if(mood===11)s+=dance?" taniec.":" spacer.";if(off){h="Uśpiona";s="Zasilanie odcięte, czeka na przycisk na obroży."}if(power==="OFF"){h="Wyłączona";s="Przesuń przełącznik na ON."}
+  if(h+s!==shown){shown=h+s;$("mood").textContent=h;$("say").textContent=s}
+  const k=calm?.3:1,sw=Math.sin(phase)*18*k*(legs?1:0);
+  $("l1").setAttribute("transform",`rotate(${-sw} 227 250)`);$("l3").setAttribute("transform",`rotate(${sw} 367 250)`);
+  $("l2").setAttribute("transform",`rotate(${sw} 189 262)`);$("l4").setAttribute("transform",`rotate(${-sw} 339 262)`);
+  const sleep=mood===9||off||power==="OFF",bob=legs?Math.abs(Math.sin(phase))*-7*k:sleep&&!off?Math.sin(now/60)*2:0;
+  $("all").setAttribute("transform",`translate(${mood===2?legs*.5*k:0} ${bob})`);
+  $("head").setAttribute("transform",sleep?"rotate(9 400 230)":mood===4&&snout?"rotate(14 400 230)":mood===6?"translate(9 0)":"");
+  $("snout").setAttribute("transform",`translate(${snout*.07*k} ${-snout*.09*k})`);
+  $("open").style.display=sleep||mood===6||mood===4?"none":"";$("shut").style.display=sleep||mood===6||mood===4?"":"none";
+  $("bottle").style.display=held&8?"":"none";$("led").setAttribute("fill",sleep?"#8b7a80":dance?"#ff9d2e":"#b3123f");
+  $("fx").setAttribute("opacity",Math.max(0,Math.min(1,2-(now-fxAt)/60)));
+  const x=-((phase*22)%160);$("marks").innerHTML=[0,1,2,3,4,5].map(i=>`<rect x="${x+i*160-40}" y="352" width="70" height="7" rx="3"/>`).join("");
+  const c=$("trace"),d=devicePixelRatio||1,w=c.clientWidth,H=150;if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=H*d}
+  const g=c.getContext("2d"),cs=getComputedStyle(document.body),ink=cs.color,hot=getComputedStyle($("hotc")).color;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,H);
+  g.font="500 14px 'Baloo 2',sans-serif";g.fillStyle=ink;g.fillText("Nóżki "+legs+"%",0,14);g.fillText("Nosek "+snout+"%",0,112);
+  g.globalAlpha=.3;g.strokeStyle=ink;g.beginPath();g.moveTo(0,56);g.lineTo(w,56);g.moveTo(0,146);g.lineTo(w,146);g.stroke();g.globalAlpha=1;
+  const line=(j,y,q)=>{g.strokeStyle=hot;g.lineWidth=2.5;g.beginPath();trace.forEach((v,i)=>{const X=w-(trace.length-i)*w/800,Y=y-v[j]*q;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()};
+  line(0,56,.55);line(1,146,.27);
+}
+$("keys").innerHTML=KEYS.map(([s,n])=>`<button data-s="${s}">${n}</button>`).join("");
+for(const el of document.querySelectorAll("[data-s]")){
+  const s=+el.dataset.s;
+  el.addEventListener("pointerdown",v=>{press(v.pointerId,s);if(el.setPointerCapture)el.setPointerCapture(v.pointerId)});
+  for(const n of["pointerup","pointercancel","lostpointercapture"])el.addEventListener(n,v=>release(v.pointerId));
+  el.addEventListener("contextmenu",v=>v.preventDefault());
+  el.addEventListener("keydown",v=>{if((v.key===" "||v.key==="Enter")&&!v.repeat){v.preventDefault();press("k"+s,s)}});
+  for(const n of["keyup","blur"])el.addEventListener(n,()=>release("k"+s));
+}
+addEventListener("blur",()=>{for(const id of[...down.keys()])release(id)});
+function choose(id,opts,cur,fn){const b=$(id);b.innerHTML=opts.map(o=>`<button aria-pressed="${o[0]==cur}">${o[1]}</button>`).join("");[...b.children].forEach((x,i)=>x.onclick=()=>{for(const y of b.children)y.setAttribute("aria-pressed",y===x);fn(opts[i][0])})}
+choose("power",[["ON","ON"],["OFF","OFF"],["SKLEP","TRY ME"]],"ON",v=>{if(v==="OFF"&&bus){bus.disconnect();bus=null}if(power==="OFF"&&v!=="OFF"&&e)boot();power=v});
+choose("speed",[[1,"Czas ×1"],[10,"×10"]],1,v=>speed=v);
+$("sound").onclick=v=>{sound=!sound;v.currentTarget.setAttribute("aria-pressed",sound);if(!sound&&bus){bus.disconnect();bus=null}};
+}</script><i id="hotc" hidden style="color:var(--hot)"></i></body></html>

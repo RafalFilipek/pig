@@ -1,0 +1,91 @@
+namespace pig
+
+/// What the pig is doing. Exactly one thing at a time.
+@repr(C, u32) @derive(Copy, Eq, Hash, Show)
+pub enum Mood { Idle, Walk, Dance, Sniff, Sneeze, Cuddle, Kiss, Eat, Beg, Asleep, Ouch, Hello }
+
+/// What a pat on the back starts. The collar button switches it.
+@repr(C, u32) @derive(Copy, Eq, Hash, Show)
+pub enum Gait { Walk, Dance }
+
+/// How long things take, in ticks. The laws run the same brain on a tiny tempo.
+@derive(Copy)
+pub struct Tempo {
+    pub walk: u32, pub dance: u32,
+    /// Sniffing a hand this long ends in a sneeze.
+    pub sneeze: u32,
+    /// Holding the nose this long earns a kiss.
+    pub kiss: u32,
+    pub eat: u32,
+    /// Length of a sneeze, a kiss, an ouch and a hello.
+    pub gesture: u32,
+    /// Alone this long, the pig starts begging; after `beg` more it falls asleep.
+    pub alone: u32, pub beg: u32,
+    /// Snoring this long, it asks for the power to be cut.
+    pub snore: u32,
+    /// In the shop any touch wakes the pig. At home only the collar button does.
+    pub light_sleep: bool,
+}
+
+pub const HOME: Tempo = Tempo { walk: 800, dance: 1200, sneeze: 300, kiss: 200, eat: 1000, gesture: 120, alone: 2000, beg: 2400, snore: 6000, light_sleep: false }
+pub const SHOP: Tempo = Tempo { walk: 300, dance: 400, sneeze: 150, kiss: 100, eat: 300, gesture: 120, alone: 100, beg: 1, snore: 1, light_sleep: true }
+
+@repr(C) @derive(Copy, Eq, Hash, Show)
+pub struct Brain {
+    pub mood: Mood = Mood.Idle,
+    /// Ticks spent in this mood.
+    pub t: u32 = 0,
+    pub gait: Gait = Gait.Walk,
+    /// The previous senses. The pig reacts to a touch beginning, never to one that lasts,
+    /// so a jammed sensor cannot keep it busy.
+    pub was: Senses = Senses {},
+}
+
+/// One tick of behaviour. Earlier rules win: safety, collar button, bottle, nose, back, time.
+pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
+    let gait = b.gait
+    let moving = b.mood is .Walk | .Dance
+    let asleep = b.mood is .Asleep
+    let pressed = s.button && !b.was.button
+    let fed = s.mouth && !b.was.mouth
+    let touched = s.touch && !b.was.touch
+    let neared = s.near && !b.was.near
+    let patted = s.back && !b.was.back
+
+    let mood: Option<Mood> = if moving && s.stall { .Some(.Ouch) }
+    else if asleep {
+        if pressed || (tempo.light_sleep && (fed || touched || neared || patted)) { .Some(.Hello) } else { .None }
+    }
+    else if b.mood is .Ouch { b.after(tempo.gesture, .Idle) }
+    else if pressed {
+        gait = if b.gait is .Walk { .Dance } else { .Walk }
+        .Some(.Hello)
+    }
+    else if fed { .Some(.Eat) }
+    else if touched { .Some(.Cuddle) }
+    else {
+        let free = b.mood is .Idle | .Beg
+        if free && neared { .Some(.Sniff) }
+        else if patted && !moving && !(b.mood is .Eat) { .Some(if gait is .Walk { .Walk } else { .Dance }) }
+        else {
+            match b.mood {
+                .Idle => b.after(tempo.alone, .Beg),
+                .Beg => b.after(tempo.beg, .Asleep),
+                .Walk => b.after(tempo.walk, .Idle),
+                .Dance => b.after(tempo.dance, .Idle),
+                .Sniff => if !s.near { .Some(.Idle) } else { b.after(tempo.sneeze, .Sneeze) },
+                .Cuddle => if !s.touch { .Some(.Idle) } else { b.after(tempo.kiss, .Kiss) },
+                .Eat => if !s.mouth { .Some(.Idle) } else { b.after(tempo.eat, .Idle) },
+                .Sneeze | .Kiss | .Hello | .Ouch => b.after(tempo.gesture, .Idle),
+                .Asleep => .None,
+            }
+        }
+    }
+    if mood is .Some(m) { return Brain { mood: m, t: 0, gait, was: s } }
+    // Sleep has no end of its own, so its clock stops once the snoring is over.
+    Brain { mood: b.mood, t: if asleep && b.t >= tempo.snore { b.t } else { b.t + 1 }, gait, was: s }
+}
+
+priv fn Brain.after(b: Brain, limit: u32, then: Mood) -> Option<Mood> {
+    if b.t + 1 >= limit { .Some(then) } else { .None }
+}

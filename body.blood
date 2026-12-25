@@ -1,0 +1,65 @@
+namespace pig
+
+/// Sounds. The player starts the named clip at once, cutting off the one before.
+@derive(Copy, Eq, Hash, Show)
+pub enum Clip { None, Hush, Oink, Whine, Snore, Sniff, Sneeze, Purr, Kiss, Slurp, Music, Ouch, WalkMode, DanceMode }
+
+/// The number the sound chip knows a clip by.
+pub fn Clip.code(c: Clip) -> u32 {
+    match c {
+        .None => 0, .Hush => 1, .Oink => 2, .Whine => 3, .Snore => 4, .Sniff => 5, .Sneeze => 6,
+        .Purr => 7, .Kiss => 8, .Slurp => 9, .Music => 10, .Ouch => 11, .WalkMode => 12, .DanceMode => 13,
+    }
+}
+
+/// What the hardware should do during this tick.
+@derive(Copy, Eq, Show)
+pub struct Act {
+    /// Leg motor in percent of full power, negative backwards.
+    pub legs: i32 = 0,
+    /// Snout motor in percent.
+    pub snout: u32 = 0,
+    pub clip: Clip = Clip.None,
+    /// The pig is deep asleep: cut the power until the collar button. Never in the shop, where a touch must wake her.
+    pub power_off: bool = false,
+}
+
+pub const LEGS_MAX: i32 = 60
+/// The most the leg motor may change in one tick, except to stop.
+pub const LEGS_SLEW: i32 = 6
+
+/// The choreography: a pure function of the mood and the time in it.
+pub fn Brain.act(b: Brain, tempo: Tempo) -> Act {
+    let t = b.t
+    match b.mood {
+        .Idle => Act { clip: cue(t == 0, .Hush) },
+        .Walk => Act { legs: std.num.min((t * 3).to_i32(), LEGS_MAX), clip: cue(t % 250 == 30, .Oink) },
+        .Dance => {
+            // Forward on one beat, back on the next, through a standstill in between.
+            let p = t % 48
+            let push = std.num.min(std.num.min(p, 47 - p) * 5, 50).to_i32()
+            Act { legs: if t / 48 % 2 == 0 { push } else { -push }, snout: wiggle(t, 24, 70), clip: cue(t == 0, .Music) }
+        }
+        .Sniff => Act { snout: wiggle(t, 20, 60), clip: cue(t % 80 == 0, .Sniff) },
+        .Sneeze => Act { snout: if t >= 40 && t < 55 { 100 } else { 0 }, clip: cue(t == 0, .Sneeze) },
+        .Cuddle => Act { clip: cue(t == 0, .Purr) },
+        .Kiss => Act { snout: if t < 30 { 80 } else { 0 }, clip: cue(t == 0, .Kiss) },
+        .Eat => Act { snout: wiggle(t, 40, 80), clip: cue(t % 160 == 0, .Slurp) },
+        .Beg => {
+            // It asks nicely, then complains.
+            let every: u32 = if t < tempo.beg / 2 { 600 } else { 300 }
+            Act { snout: if t % every < 60 { wiggle(t, 20, 60) } else { 0 }, clip: cue(t % every == 0, if every == 600 { .Oink } else { .Whine }) }
+        }
+        .Asleep => {
+            let done = t >= tempo.snore
+            Act { clip: if done { .Hush } else { cue(t % 400 == 100, .Snore) }, power_off: done && !tempo.light_sleep }
+        }
+        .Ouch => Act { clip: cue(t == 0, .Ouch) },
+        .Hello => Act { snout: wiggle(t, 20, 60), clip: cue(t == 0, if b.gait is .Walk { .WalkMode } else { .DanceMode }) },
+    }
+}
+
+priv fn cue(now: bool, c: Clip) -> Clip { if now { c } else { .None } }
+
+/// On for the first half of every period.
+priv fn wiggle(t: u32, period: u32, power: u32) -> u32 { if t % period < period / 2 { power } else { 0 } }

@@ -1,0 +1,31 @@
+namespace pig
+
+/// The whole pig. All of it is plain data, so it can live in any memory the hardware has.
+@repr(C) @derive(Eq, Hash, Show)
+pub struct Pig { pub skin: Skin = Skin {}, pub brain: Brain = Brain {} }
+
+/// 10 ms of life: raw readings in, orders for the motors and the speaker out.
+pub fn Pig.tick(mut p: Pig, raw: Senses, tempo: Tempo) -> Act {
+    p.skin = p.skin.feed(raw)
+    p.brain = p.brain.next(p.skin.senses(), tempo)
+    p.brain.act(tempo)
+}
+
+/// The one function the hardware calls. A pig that has just been switched on is all zeros.
+/// Result: bits 0-7 legs as i8, 8-15 snout, 16-23 clip, bit 24 power off.
+@export("pig_tick")
+pub fn pig_tick(mut p: Pig, w: u32) -> u32 {
+    let a = p.tick(Senses.from_bits(w), if w & 64 != 0 { SHOP } else { HOME })
+    let legs = if a.legs < 0 { (a.legs + 256).to_u32() } else { a.legs.to_u32() }
+    legs | (a.snout << 8) | (a.clip.code() << 16) | (if a.power_off { 1 << 24 } else { 0 })
+}
+
+/// For the simulator: bits 0-7 mood, 8 gait, 16-31 ticks in the mood.
+@export("pig_mood")
+pub fn pig_mood(p: Pig) -> u32 {
+    let mood: u32 = match p.brain.mood {
+        .Idle => 0, .Walk => 1, .Dance => 2, .Sniff => 3, .Sneeze => 4, .Cuddle => 5, .Kiss => 6,
+        .Eat => 7, .Beg => 8, .Asleep => 9, .Ouch => 10, .Hello => 11,
+    }
+    mood | (if p.brain.gait is .Dance { 256 } else { 0 }) | (p.brain.t << 16)
+}

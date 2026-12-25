@@ -1,0 +1,99 @@
+namespace pig
+
+// The printed manual, page by page, played on the real tempo.
+
+const BACK: Senses = Senses { back: true }
+const NEAR: Senses = Senses { near: true }
+const NOSE: Senses = Senses { near: true, touch: true }
+const BOTTLE: Senses = Senses { mouth: true }
+const BUTTON: Senses = Senses { button: true }
+const NOTHING: Senses = Senses {}
+
+/// Holds one reading for `ticks`, returning the moods and clips met on the way.
+priv struct Seen { moods: Vec<Mood>, clips: Vec<Clip>, last: Act }
+priv fn hold(mut p: Pig, raw: Senses, ticks: u32) -> Seen {
+    let seen = Seen { moods: [], clips: [], last: Act {} }
+    for _ in 0..ticks {
+        seen.last = p.tick(raw, HOME)
+        if seen.moods.len() == 0 || seen.moods[seen.moods.len() - 1] != p.brain.mood { seen.moods.push(p.brain.mood) }
+        if !(seen.last.clip is .None | .Hush) { seen.clips.push(seen.last.clip) }
+    }
+    seen
+}
+
+priv fn asleep() -> Pig {
+    let p = Pig {}
+    let _ = hold(mut p, NOTHING, 5000)
+    p
+}
+
+test "walking: a pat on the back and off she goes" {
+    let p = Pig {}
+    let s = hold(mut p, BACK, 20)
+    assert p.brain.mood == .Walk && s.last.legs > 0
+    let rest = hold(mut p, NOTHING, 1000)
+    assert rest.moods == [Mood.Walk, Mood.Idle] && rest.last.legs == 0
+}
+
+test "dancing: the collar button changes the mode, a pat starts the music" {
+    let p = Pig {}
+    assert hold(mut p, BUTTON, 20).clips == [Clip.DanceMode]
+    let _ = hold(mut p, NOTHING, 200)
+    let s = hold(mut p, BACK, 20)
+    assert p.brain.mood == .Dance && s.clips == [Clip.Music]
+}
+
+test "nurturing: a hand by the nose is sniffed and then sneezed at, once" {
+    let p = Pig {}
+    let s = hold(mut p, NEAR, 1000)
+    assert s.moods == [Mood.Idle, Mood.Sniff, Mood.Sneeze, Mood.Idle]
+}
+
+test "nurturing: a nose held for two seconds gives a kiss, a short touch does not" {
+    let p = Pig {}
+    assert hold(mut p, NOSE, 210).moods == [Mood.Idle, Mood.Cuddle, Mood.Kiss]
+    let q = Pig {}
+    let _ = hold(mut q, NOSE, 100)
+    assert hold(mut q, NOTHING, 300).moods == [Mood.Cuddle, Mood.Idle]
+}
+
+test "feeding: the snout wiggles until the bottle is taken away" {
+    let p = Pig {}
+    let s = hold(mut p, BOTTLE, 300)
+    assert p.brain.mood == .Eat && s.clips.contains(Clip.Slurp)
+    let _ = hold(mut p, NOTHING, 5)
+    assert p.brain.mood == .Idle
+}
+
+test "sleeping: left alone she asks, complains, snores and switches off" {
+    let p = Pig {}
+    let s = hold(mut p, NOTHING, 11000)
+    assert s.moods == [Mood.Idle, Mood.Beg, Mood.Asleep]
+    assert s.clips[0] == .Oink && s.clips.contains(Clip.Whine) && s.clips[s.clips.len() - 1] == .Snore
+    assert s.last.power_off
+}
+
+test "sleeping: only the collar button wakes her, and it keeps the mode" {
+    for raw in [BACK, NEAR, NOSE, BOTTLE] {
+        let p = asleep()
+        assert hold(mut p, raw, 100).moods == [Mood.Asleep]
+    }
+    let p = asleep()
+    assert hold(mut p, BUTTON, 100).moods == [Mood.Asleep, Mood.Hello] && p.brain.gait == .Walk
+}
+
+test "fingers: blocked legs stop within 30 ms and need a new pat" {
+    let p = Pig {}
+    let _ = hold(mut p, BACK, 100)
+    let s = hold(mut p, Senses { back: true, stall: true }, SURE)
+    assert p.brain.mood == .Ouch && s.last.legs == 0
+    assert hold(mut p, BACK, 1000).moods == [Mood.Ouch, Mood.Idle]
+}
+
+test "in the shop any touch wakes her and she soon sleeps again" {
+    let p = Pig {}
+    for _ in 0..500 { assert !p.tick(NOTHING, SHOP).power_off }
+    assert p.brain.mood == .Asleep
+    for _ in 0..10 { let _ = p.tick(BACK, SHOP) }
+    assert p.brain.mood == .Hello
+}
