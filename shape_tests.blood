@@ -1,0 +1,40 @@
+namespace pig
+
+priv fn corner(corners: [f32], triangles: [u32], i: u64) -> P {
+    let k = triangles[i].to_u64() * CORNER
+    P { x: corners[k], y: corners[k + 1], z: corners[k + 2] }
+}
+
+test "shape: every part is one closed skin, so it can be printed" {
+    let n: u64 = 40
+    let grid = Vec.filled(n * n * n, 0.0f32)
+    let slots = Vec.filled(n * n * n, 0u32)
+    let corners = Vec.filled(20000 * CORNER, 0.0f32)
+    let triangles = Vec.filled(200000, 0u32)
+    for part in PARTS {
+        let (made, used) = part.skin(n, mut grid, mut slots, mut corners, mut triangles)
+        assert made > 300 && used > 1800
+        // Closed and facing one way: each edge is walked once in each direction.
+        let edges: Map<u64, i64> = Map.new()
+        for t in 0..used / 3 {
+            for k in 0..3 {
+                let a = triangles[t * 3 + k].to_u64()
+                let b = triangles[t * 3 + (k + 1) % 3].to_u64()
+                let key = std.num.min(a, b) * 1000000 + std.num.max(a, b)
+                edges.insert(key, (edges.lookup(key) ?? 0) + (if a < b { 1 } else { -1 }))
+            }
+        }
+        let open: u64 = 0
+        edges.for_each() { k, v => if v != 0 { open += 1 } }
+        assert open == 0
+        // Outward: the volume inside is positive.
+        let volume: f32 = 0.0
+        for t in 0..used / 3 {
+            let a = corner(corners, triangles, t * 3)
+            let b = corner(corners, triangles, t * 3 + 1)
+            let d = corner(corners, triangles, t * 3 + 2)
+            volume += a.x * (b.y * d.z - b.z * d.y) - a.y * (b.x * d.z - b.z * d.x) + a.z * (b.x * d.y - b.y * d.x)
+        }
+        assert volume > 0.0
+    }
+}

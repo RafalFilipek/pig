@@ -26,9 +26,9 @@ priv fn hum(mut e: Ear, from: [f32; 2], to: [f32; 2], len: u32, gain: f32) -> He
 }
 
 priv fn deaf() -> Ear {
-    let quiet = Voice { word: 0, len: 0, marks: [0.0; 1560] }
+    let quiet = Voice { word: 0, who: 0, len: 0, marks: [0.0; 1560] }
     Ear {
-        known: [quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone()],
+        known: [quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone()],
         now: quiet.clone(), last: quiet.clone(), pcm: [0.0; 400], filled: 0, room: 0.0, level: 0.0, frames: 0, loud: 0, quiet: 0, phase: 0, score: 0.0, limit: 0.0,
         re: [0.0; 512], im: [0.0; 512], mel: [0.0; 20], hiss: [0.0; 20], peak: 0.0, above: [0.0; 121], row: [0.0; 121],
     }
@@ -39,11 +39,11 @@ priv fn taught() -> Ear {
     for n: u32 in 0..3 {
         let len = 7000 + n * 900
         assert hum(mut e, [300.0, 900.0], [500.0, 2200.0], len, 0.1) != .Nothing
-        e.learn(1)
+        e.learn(1, 0, n)
         assert hum(mut e, [700.0, 1200.0], [300.0, 2600.0], len, 0.1) != .Nothing
-        e.learn(2)
+        e.learn(2, 0, n)
         assert hum(mut e, [400.0, 3000.0], [800.0, 1100.0], len, 0.1) != .Nothing
-        e.learn(3)
+        e.learn(3, 0, n)
     }
     e
 }

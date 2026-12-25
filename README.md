@@ -17,7 +17,9 @@ Co 10 ms sprzęt woła jedną funkcję: `pig_tick(świnka, czujniki) -> rozkazy`
 | `ear.blood` | słuch: uczenie się i rozpoznawanie słów |
 | `pig.blood` | złożenie całości i funkcje eksportowane dla sprzętu |
 | `mcu/hal.h` | dziewięć funkcji do napisania dla prawdziwej płytki |
-| `web/index.html` | symulator |
+| `eye.blood` | wzrok: czy widać twarz i gdzie |
+| `shape.blood` | kształt Dendi jako wzór i zamknięta siatka trójkątów (gotowa podstawa pod druk 3D) |
+| `web/` | symulator: `app.js` udaje sprzęt, `dendi3d.js` rysuje |
 
 ## Uruchomienie
 
@@ -37,9 +39,9 @@ Blood nie kompiluje się bezpośrednio na mikrokontrolery. Droga jest taka: Bloo
 
 Rdzeń dostaje gotowy wynik: słowo (`Dendi`, `tańcz`, `chodź`) i to, czy widać twarz.
 
-Słowa rozpoznaje `ear.blood`. Każde uczy się z trzech przykładów domownika i porównuje kształt głosu (cechy mel-cepstralne i DTW), więc nie potrzebuje internetu, treningu ani modelu języka. Między słowami musi być krótka przerwa. Pamięć: 95 KB, cała w strukturze `Ear`. Na mikrokontrolerze jeszcze niesprawdzone.
+Słowa rozpoznaje `ear.blood`. Każde uczy się z trzech przykładów jednej osoby (miejsce na dwie: dorosły i dziecko) i porównuje kształt głosu (cechy mel-cepstralne i DTW), więc nie potrzebuje internetu, treningu ani modelu języka. Między słowami musi być krótka przerwa. Pamięć: 150 KB, cała w strukturze `Ear`. Na mikrokontrolerze jeszcze niesprawdzone.
 
-`node web/ear-check.mjs out/pig.wasm` mierzy to na syntetycznych polskich głosach (potrzebne `espeak-ng` i `ffmpeg`). Twarzy na razie nic nie rozpoznaje.
+`node web/ear-check.mjs out/pig.wasm` mierzy to na syntetycznych polskich głosach (potrzebne `espeak-ng` i `ffmpeg`). Twarz znajduje `eye.blood` metodą PICO na danych `data/facefinder` (licencja MIT w `data/facefinder.txt`). Na mikrokontrolerze jeszcze niesprawdzone.
 
 - Najpierw imię, potem polecenie. Po „Dendi” świeci obroża i przez 5 s czeka na „tańcz” albo „chodź”. Bez polecenia po prostu się cieszy. Dzięki temu telewizor nie uruchomi nóżek.
 - Rdzeń sam mówi, kiedy mikrofon i kamera są potrzebne. Mikrofon milczy, gdy gra muzyka, pracują nóżki albo Dendi się odzywa. Kamera działa 5 s po zabawie i podczas marudzenia.

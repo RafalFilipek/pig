@@ -1,0 +1,241 @@
+namespace pig
+
+// Dendi's body, as one formula. Every part is a soft solid: a function that says how far a point
+// is from its surface. From it comes a closed mesh for the simulator, and later one for a printer.
+
+@derive(Copy, Eq)
+pub enum Part { Body, Head, Snout, Ear, Leg, Tail }
+pub const PARTS: [Part; 6] = [Part.Body, Part.Head, Part.Snout, Part.Ear, Part.Leg, Part.Tail]
+
+@derive(Copy)
+pub struct P { x: f32, y: f32, z: f32 }
+
+priv fn at(x: f32, y: f32, z: f32) -> P { P { x, y, z } }
+priv fn P.minus(a: P, b: P) -> P { P { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+priv fn P.dot(a: P, b: P) -> f32 { a.x * b.x + a.y * b.y + a.z * b.z }
+priv fn P.len(a: P) -> f32 { std.f32.sqrt(a.dot(a)) }
+/// The mirror image on the right-hand side.
+priv fn P.folded(a: P) -> P { P { x: std.num.max(a.x, -a.x), ..a } }
+
+priv fn ball(p: P, c: P, r: f32) -> f32 { p.minus(c).len() - r }
+priv fn egg(p: P, c: P, r: P) -> f32 {
+    let q = p.minus(c)
+    let a = P { x: q.x / r.x, y: q.y / r.y, z: q.z / r.z }
+    let b = P { x: a.x / r.x, y: a.y / r.y, z: a.z / r.z }
+    let k = a.len()
+    k * (k - 1.0) / std.num.max(b.len(), 0.0001)
+}
+/// A rod from `a` to `b` whose thickness goes from `ra` to `rb`.
+priv fn rod(p: P, a: P, b: P, ra: f32, rb: f32) -> f32 {
+    let d = b.minus(a)
+    let q = p.minus(a)
+    let t = std.num.clamp(q.dot(d) / d.dot(d), 0.0, 1.0)
+    q.minus(P { x: d.x * t, y: d.y * t, z: d.z * t }).len() - ra - (rb - ra) * t
+}
+/// Two solids melted together over a distance `k`.
+priv fn melt(a: f32, b: f32, k: f32) -> f32 {
+    let h = std.num.max(k - std.num.max(a - b, b - a), 0.0) / k
+    std.num.min(a, b) - h * h * k * 0.25
+}
+/// `b` carved softly out of `a`.
+priv fn carve(a: f32, b: f32, k: f32) -> f32 { -melt(-a, b, k) }
+
+/// Distance to the line of the mouth, seen from the front.
+priv fn smile(q: P) -> f32 {
+    if q.z < 0.3 { return 1.0 }
+    let x = std.num.min(q.x, 0.4)
+    at(q.x - x, (q.y + 0.6 - x * x * 1.15) * 0.8, 0.0).len()
+}
+
+/// The box each part fits in: its centre and half its side.
+pub fn Part.home(part: Part) -> (P, f32) {
+    match part {
+        .Body => (at(0.0, 0.0, 0.0), 1.2),
+        .Head => (at(0.0, 0.1, 0.0), 1.45),
+        .Snout => (at(0.0, 0.0, 0.05), 0.52),
+        .Ear => (at(0.0, 0.42, 0.1), 0.72),
+        .Leg => (at(0.0, -0.3, 0.0), 0.62),
+        .Tail => (at(0.0, 0.12, -0.2), 0.46),
+    }
+}
+
+/// Distance from `p` to the surface of a part, negative inside.
+pub fn Part.solid(part: Part, p: P) -> f32 {
+    let q = p.folded()
+    match part {
+        .Body => {
+            let d = egg(p, at(0.0, 0.0, 0.0), at(0.8, 0.74, 0.96))
+            d = melt(d, egg(p, at(0.0, -0.18, 0.05), at(0.78, 0.62, 0.8)), 0.3)
+            // Round hips and shoulders, and a neck for the head to sit on.
+            d = melt(d, ball(q, at(0.42, -0.28, -0.5), 0.36), 0.3)
+            d = melt(d, ball(q, at(0.4, -0.28, 0.5), 0.34), 0.3)
+            melt(d, ball(p, at(0.0, 0.3, 0.55), 0.5), 0.35)
+        }
+        .Head => {
+            let d = egg(p, at(0.0, 0.0, 0.0), at(1.1, 0.98, 0.95))
+            // Chubby cheeks and a muzzle.
+            d = melt(d, ball(q, at(0.6, -0.36, 0.36), 0.42), 0.4)
+            d = melt(d, egg(p, at(0.0, -0.22, 0.78), at(0.48, 0.36, 0.3)), 0.35)
+            // Shallow sockets for the eyes.
+            d = carve(d, ball(q, at(0.47, 0.14, 1.06), 0.3), 0.18)
+            // A smile under the snout: a groove as deep as its width, wherever the skin is.
+            d = carve(d, std.num.max(smile(q) - 0.02, -d - 0.045), 0.07)
+            // A tuft of hair.
+            d = melt(d, rod(p, at(0.0, 0.88, 0.2), at(0.05, 1.22, 0.38), 0.12, 0.03), 0.12)
+            d = melt(d, rod(p, at(-0.1, 0.88, 0.16), at(-0.24, 1.12, 0.32), 0.1, 0.03), 0.12)
+            melt(d, rod(p, at(0.1, 0.88, 0.14), at(0.28, 1.08, 0.24), 0.1, 0.03), 0.12)
+        }
+        .Snout => {
+            // A rounded button: a flat egg cut by two soft planes.
+            let side = std.f32.sqrt(p.x * p.x / 0.1444 + p.y * p.y / 0.0841)
+            let wall = (side - 1.0) * 0.29
+            let ends = std.num.max(p.z - 0.17, -0.2 - p.z)
+            let d = -melt(-wall, -ends, 0.16)
+            carve(d, egg(q, at(0.135, 0.0, 0.2), at(0.062, 0.105, 0.12)), 0.06)
+        }
+        .Ear => {
+            // A leaf that bends forward at the tip.
+            let s = std.num.clamp(p.y / 0.95, 0.0, 1.0)
+            let r = at(p.x, p.y, p.z - 0.42 * s * s)
+            let wide = 0.36 * (1.0 - s * s * 0.75)
+            let d = egg(at(r.x * 0.36 / wide, r.y, r.z), at(0.0, 0.42, 0.0), at(0.36, 0.52, 0.13)) * 0.7
+            carve(d, egg(at(r.x * 0.36 / wide, r.y, r.z), at(0.0, 0.42, 0.13), at(0.24, 0.4, 0.09)) * 0.7, 0.08)
+        }
+        .Leg => {
+            let d = rod(p, at(0.0, 0.0, 0.0), at(0.0, -0.5, 0.02), 0.3, 0.23)
+            d = melt(d, egg(p, at(0.0, -0.62, 0.05), at(0.27, 0.16, 0.29)), 0.12)
+            d = -melt(-d, p.y + 0.74, 0.06)
+            // The cleft in the hoof.
+            carve(d, egg(p, at(0.0, -0.7, 0.36), at(0.035, 0.2, 0.16)), 0.05)
+        }
+        .Tail => {
+            let d: f32 = 10.0
+            for i in 0..26 {
+                let t = i.to_f32() / 25.0
+                let a = t * 9.0
+                let r = 0.17 * (1.0 - 0.35 * t)
+                d = melt(d, ball(p, at(r * std.f32.sin(a), 0.05 + r * (1.0 - std.f32.cos(a)), -t * 0.42), 0.075 - 0.03 * t), 0.05)
+            }
+            d
+        }
+    }
+}
+
+const PINK: P = P { x: 1.0, y: 0.62, z: 0.68 }
+const ROSE: P = P { x: 0.95, y: 0.36, z: 0.46 }
+const CREAM: P = P { x: 1.0, y: 0.84, z: 0.82 }
+const HOOF: P = P { x: 0.5, y: 0.2, z: 0.28 }
+
+priv fn mix(a: P, b: P, t: f32) -> P {
+    let k = std.num.clamp(t, 0.0, 1.0)
+    P { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k }
+}
+
+/// The colour of the skin at a point.
+priv fn Part.paint(part: Part, p: P) -> P {
+    let q = p.folded()
+    match part {
+        .Body => mix(PINK, CREAM, (-p.y - 0.25) * 1.6),
+        .Head => {
+            let skin = mix(PINK, CREAM, (-p.y - 0.5) * 1.2)
+            skin = mix(skin, ROSE, 0.75 * (1.0 - ball(q, at(0.8, -0.2, 0.62), 0.0) / 0.34))
+            skin = mix(skin, HOOF, 0.85 * (1.25 - smile(q) / 0.05))
+            mix(skin, ROSE, (p.y - 0.98) * 5.0)
+        }
+        .Snout => mix(mix(PINK, ROSE, 0.42), HOOF, 1.0 - egg(q, at(0.135, 0.0, 0.2), at(0.062, 0.105, 0.12)) / 0.025),
+        .Ear => mix(PINK, ROSE, if p.z > 0.42 * (p.y / 0.95) * (p.y / 0.95) + 0.02 { (0.26 - q.x) * 6.0 } else { 0.0 }),
+        .Leg => mix(PINK, HOOF, (-p.y - 0.55) * 14.0),
+        .Tail => mix(PINK, ROSE, -p.z * 1.4),
+    }
+}
+
+/// Numbers per corner of the mesh: place, direction of the surface, colour.
+pub const CORNER: u64 = 9
+
+/// Skins a part with triangles (naive surface nets) on a grid of `n` points a side.
+/// `grid` and `slots` need n * n * n places. Returns the corners and the triangle corners written,
+/// or zeros when `corners` or `triangles` are too short.
+pub fn Part.skin(part: Part, n: u64, mut grid: [f32], mut slots: [u32], mut corners: [f32], mut triangles: [u32]) -> (u64, u64) {
+    let (centre, half) = part.home()
+    let step = half * 2.0 / (n - 1).to_f32()
+    let low = at(centre.x - half, centre.y - half, centre.z - half)
+    for z in 0..n { for y in 0..n { for x in 0..n {
+        grid[(z * n + y) * n + x] = part.solid(at(low.x + x.to_f32() * step, low.y + y.to_f32() * step, low.z + z.to_f32() * step))
+    } } }
+    let made: u64 = 0
+    let used: u64 = 0
+    for z in 0..n - 1 { for y in 0..n - 1 { for x in 0..n - 1 {
+        let cell = (z * n + y) * n + x
+        // One corner per cell that the surface crosses, at the middle of the crossings.
+        let sum = at(0.0, 0.0, 0.0)
+        let hits: f32 = 0.0
+        for axis in 0..3 { for side in 0..4 {
+            let a = side & 1
+            let b = side >> 1
+            let from = if axis == 0 { (b * n + a) * n } else if axis == 1 { b * n * n + a } else { b * n + a }
+            let i = cell + from
+            let v = grid[i]
+            let w = grid[i + (if axis == 0 { 1 } else if axis == 1 { n } else { n * n })]
+            if (v < 0.0) == (w < 0.0) { continue }
+            let t = v / (v - w)
+            let (fa, fb) = (a.to_f32(), b.to_f32())
+            sum = if axis == 0 { at(sum.x + t, sum.y + fa, sum.z + fb) } else if axis == 1 { at(sum.x + fa, sum.y + t, sum.z + fb) } else { at(sum.x + fa, sum.y + fb, sum.z + t) }
+            hits += 1.0
+        } }
+        if hits == 0.0 { continue }
+        if (made + 1) * CORNER > corners.len() { return (0, 0) }
+        let p = at(low.x + (x.to_f32() + sum.x / hits) * step, low.y + (y.to_f32() + sum.y / hits) * step, low.z + (z.to_f32() + sum.z / hits) * step)
+        let e = step * 0.5
+        let g = at(
+            part.solid(at(p.x + e, p.y, p.z)) - part.solid(at(p.x - e, p.y, p.z)),
+            part.solid(at(p.x, p.y + e, p.z)) - part.solid(at(p.x, p.y - e, p.z)),
+            part.solid(at(p.x, p.y, p.z + e)) - part.solid(at(p.x, p.y, p.z - e)),
+        )
+        let size = std.num.max(g.len(), 0.000001)
+        let c = part.paint(p)
+        let k = made * CORNER
+        corners[k] = p.x
+        corners[k + 1] = p.y
+        corners[k + 2] = p.z
+        corners[k + 3] = g.x / size
+        corners[k + 4] = g.y / size
+        corners[k + 5] = g.z / size
+        corners[k + 6] = c.x
+        corners[k + 7] = c.y
+        corners[k + 8] = c.z
+        slots[cell] = made.to_u32()
+        made += 1
+    } } }
+    // Two triangles for every grid edge the surface crosses, between the four cells around it.
+    for z in 1..n - 1 { for y in 1..n - 1 { for x in 1..n - 1 {
+        let i = (z * n + y) * n + x
+        for axis in 0..3 {
+            let along: u64 = if axis == 0 { 1 } else if axis == 1 { n } else { n * n }
+            let u: u64 = if axis == 0 { n } else if axis == 1 { n * n } else { 1 }
+            let v: u64 = if axis == 0 { n * n } else if axis == 1 { 1 } else { n }
+            let inside = grid[i] < 0.0
+            if inside == (grid[i + along] < 0.0) { continue }
+            if used + 6 > triangles.len() { return (0, 0) }
+            let a = slots[i - u - v]
+            let b = slots[i - v]
+            let c = slots[i]
+            let d = slots[i - u]
+            let (b, d) = if inside { (b, d) } else { (d, b) }
+            triangles[used] = a
+            triangles[used + 1] = b
+            triangles[used + 2] = c
+            triangles[used + 3] = a
+            triangles[used + 4] = c
+            triangles[used + 5] = d
+            used += 6
+        }
+    } } }
+    (made, used)
+}
+
+/// For the simulator: corners in the low half, triangle corners in the high half.
+@export("shape_skin")
+pub fn shape_skin(part: u32, n: u32, mut grid: [f32], mut slots: [u32], mut corners: [f32], mut triangles: [u32]) -> u64 {
+    let (made, used) = PARTS[part.to_u64()].skin(n.to_u64(), mut grid, mut slots, mut corners, mut triangles)
+    made | used << 32
+}

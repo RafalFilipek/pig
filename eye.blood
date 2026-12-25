@@ -1,0 +1,101 @@
+namespace pig
+
+// Dendi's sight: is there a face, and where. The method and the learned data are PICO by Nenad
+// Markus (MIT licence, see data/facefinder.txt): many small trees that only compare the
+// brightness of two pixels. It works on whole numbers and needs no picture memory of its own.
+
+/// A face: its centre and size as fractions of the picture, and how sure she is.
+@derive(Copy, Show)
+pub struct Face { pub x: f32, pub y: f32, pub size: f32, pub sure: f32 }
+
+/// The learned trees, read in place.
+priv fn word(b: [u8], i: u64) -> u32 { b[i].to_u32() | b[i + 1].to_u32() << 8 | b[i + 2].to_u32() << 16 | b[i + 3].to_u32() << 24 }
+priv fn offset(b: [u8], i: u64) -> i32 { let v = b[i].to_i32(); if v > 127 { v - 256 } else { v } }
+
+/// How much the square of side `s` around a point looks like a face; negative for no.
+priv fn look(trees: [u8], grey: [u8], width: i32, row: i32, col: i32, s: i32) -> f32 {
+    let depth = word(trees, 8).to_u64()
+    let count = word(trees, 12).to_u64()
+    let leaves = 1u64 << depth
+    let r = row * 256
+    let c = col * 256
+    let sum: f32 = 0.0
+    let limit: f32 = 0.0
+    let at: u64 = 16
+    for _ in 0..count {
+        let node: u64 = 1
+        for _ in 0..depth {
+            let k = at + 4 * (node - 1)
+            let a = grey[(((r + offset(trees, k) * s) >> 8) * width + ((c + offset(trees, k + 1) * s) >> 8)).to_u64()]
+            let b = grey[(((r + offset(trees, k + 2) * s) >> 8) * width + ((c + offset(trees, k + 3) * s) >> 8)).to_u64()]
+            node = node * 2 + (if a <= b { 1 } else { 0 })
+        }
+        let answers = at + 4 * (leaves - 1)
+        sum += std.f32.from_bits(word(trees, answers + 4 * (node - leaves)))
+        limit = std.f32.from_bits(word(trees, answers + 4 * leaves))
+        if sum <= limit { return -1.0 }
+        at = answers + 4 * leaves + 4
+    }
+    sum - limit
+}
+
+const SPOTS: u64 = 200
+
+/// The surest face in a grey picture, `width` pixels wide. `spots` is scratch space for 800 numbers.
+pub fn find_face(trees: [u8], grey: [u8], width: u32, mut spots: [f32]) -> Option<Face> {
+    let w = width.to_i32()
+    let h = (grey.len() / width.to_u64()).to_i32()
+    let found: u64 = 0
+    let size = std.num.min(w, h) / 5
+    while size < std.num.min(w, h) {
+        let step = std.num.max(size / 10, 1)
+        let edge = size / 2 + 1
+        let r = edge
+        while r <= h - edge {
+            let c = edge
+            while c <= w - edge {
+                let q = look(trees, grey, w, r, c, size)
+                if q > 0.0 && found < SPOTS {
+                    spots[found * 4] = c.to_f32()
+                    spots[found * 4 + 1] = r.to_f32()
+                    spots[found * 4 + 2] = size.to_f32()
+                    spots[found * 4 + 3] = q
+                    found += 1
+                }
+                c += step
+            }
+            r += step
+        }
+        size += std.num.max(size / 8, 1)
+    }
+    // A real face is noticed at many nearby places and sizes, so neighbours vote together.
+    let best = Face { x: 0.0, y: 0.0, size: 0.0, sure: 0.0 }
+    for i in 0..found {
+        let sum = Face { x: 0.0, y: 0.0, size: 0.0, sure: 0.0 }
+        let votes: f32 = 0.0
+        for j in 0..found {
+            let far = std.num.max(gap(spots[i * 4], spots[j * 4]), gap(spots[i * 4 + 1], spots[j * 4 + 1]))
+            if far > spots[i * 4 + 2] * 0.3 || gap(spots[i * 4 + 2], spots[j * 4 + 2]) > spots[i * 4 + 2] * 0.4 { continue }
+            sum = Face { x: sum.x + spots[j * 4], y: sum.y + spots[j * 4 + 1], size: sum.size + spots[j * 4 + 2], sure: sum.sure + spots[j * 4 + 3] }
+            votes += 1.0
+        }
+        if sum.sure > best.sure { best = Face { x: sum.x / votes / w.to_f32(), y: sum.y / votes / h.to_f32(), size: sum.size / votes / w.to_f32(), sure: sum.sure } }
+    }
+    if best.sure >= SURE_FACE { .Some(best) } else { .None }
+}
+
+/// Fewer votes than this is a pattern on the wallpaper.
+const SURE_FACE: f32 = 30.0
+
+priv fn gap(a: f32, b: f32) -> f32 { std.num.max(a - b, b - a) }
+
+/// For the hardware: 1 for a face, whose x, y, size and sureness are then the first four of `spots`.
+@export("eye_find")
+pub fn eye_find(trees: [u8], grey: [u8], width: u32, mut spots: [f32]) -> u32 {
+    let .Some(f) = find_face(trees, grey, width, mut spots) else { return 0 }
+    spots[0] = f.x
+    spots[1] = f.y
+    spots[2] = f.size
+    spots[3] = f.sure
+    1
+}

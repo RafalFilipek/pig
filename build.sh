@@ -20,5 +20,6 @@ web=$(node web/compare.mjs out/pig.wasm)
 echo "Cortex-M33: $arm"
 echo "browser:    $web"
 case "$arm" in "$web"*) echo "same pig" ;; *) echo "DIFFERENT PIGS"; exit 1 ;; esac
-node -e 'const fs=require("fs");fs.writeFileSync("out/index.html",fs.readFileSync("web/index.html","utf8").replace("@@WASM@@",fs.readFileSync("out/pig.wasm").toString("base64")))'
+node -e 'const fs=require("fs"),b=f=>fs.readFileSync(f).toString("base64");fs.writeFileSync("out/core.js","window.DENDI="+JSON.stringify({wasm:b("out/pig.wasm"),trees:b("data/facefinder")})+";\n")'
+cp web/index.html web/app.js web/dendi3d.js out/
 echo "simulator:  out/index.html"
