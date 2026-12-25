@@ -12,7 +12,7 @@ const ink=new Proxy({},{get:(o,k)=>String(k).endsWith('Gradient')?()=>({addColor
 T.WebGLRenderer=class{constructor(){this.info={}}setPixelRatio(){}setSize(){}render(s,c){s.updateMatrixWorld();scenes[0]=[s,c]}};
 const w={},env={window:w,THREE:T,Math:math,document:{createElement:()=>({getContext:()=>ink})},performance:{now:()=>now},matchMedia:()=>({matches:false}),devicePixelRatio:1,
   fetch:async()=>{const b=fs.readFileSync(path.join(web,'dendi.glb'));return{ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}},DendiScene:()=>({tick(){},lighter(){},wet(){}})};
-for(const f of['dendi','glove','touch','dendi3d',...(process.argv[3]==='guest'?['clay','surprises']:[])]){const file=path.join(web,f+'.js');if(!fs.existsSync(file))continue;const all={...env,DendiModel:w.DendiModel,Glove:w.Glove,Touch:w.Touch,Clay:w.Clay};new Function(...Object.keys(all),fs.readFileSync(file,'utf8'))(...Object.values(all))}
+for(const f of['dendi','glove','touch','dendi3d',...(process.argv[3]==='guest'?['toy','surprises']:[])]){const file=path.join(web,f+'.js');if(!fs.existsSync(file))continue;const all={...env,DendiModel:w.DendiModel,Glove:w.Glove,Touch:w.Touch,Toy:w.Toy};new Function(...Object.keys(all),fs.readFileSync(file,'utf8'))(...Object.values(all))}
 const D=w.Dendi3D({clientWidth:way==='side'?390:1280,clientHeight:way==='side'?700:760,getContext:()=>null});await D.ready;
 const guests=way==='guest'?w.Surprises(D):null,GUESTS=[1,2,3,8,11,15];
 

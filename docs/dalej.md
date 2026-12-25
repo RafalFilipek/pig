@@ -49,9 +49,9 @@ Imię ginęło tylko pod jej własnym zdaniem na początku tańca. Przy włączo
 
 `tools/pics3d.mjs` robi 13 zdjęć do `web/pics/`, a `web/pics.js` dokłada do nich nutki, strzałki, serca, słońce i księżyc.
 
-## 4. Zwierzątka i rekwizyty
+## 4. Zwierzątka w wykończeniu Dendi (zrobione)
 
-`web/surprises.js` i `web/clay.js`: dopasować do gładkiego wykończenia Dendi, nie do plasteliny.
+Materiał jest w `web/toy.js` (dawniej `clay.js`). `tools/guests.mjs` robi zdjęcia wszystkich niespodzianek, np. `sh run.sh node guests.mjs 390,780 14 16`.
 
 ## Dalej
 

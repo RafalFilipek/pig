@@ -51,7 +51,7 @@ Interfejs jest dla dziecka, które nie czyta: duże przyciski z obrazkami, a ust
 | `dendi3d.js` | składa obraz: miejsce, Dendi, kamera, rękawiczka, znaczki; sam upraszcza grafikę na wolnym urządzeniu |
 | `scene.js`, `land.js` | światło, niebo i łąka; domek, staw, pola i drzewa |
 | `glove.js` | biała rękawiczka, która zgina się razem z dłonią |
-| `surprises.js`, `clay.js` | scenki niespodzianek i materiał plasteliny |
+| `surprises.js`, `toy.js` | scenki niespodzianek i gładki materiał zwierzątek |
 | `voice.js`, `sound.js` | odtwarzanie nagrań z `clips/` i próbek z `sound.blood` (liczy je osobny wątek) |
 | `pics.js` | obrazki na przyciskach |
 
