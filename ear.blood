@@ -1,0 +1,327 @@
+namespace pig
+
+// Dendi's hearing: she learns a few words from the people she lives with and knows them again.
+// There is no language model and no training. A word is a short row of voice "fingerprints", one
+// every 10 ms, and a new word is compared with the learned ones while stretching time (DTW).
+// All memory is in `Ear`, so the same code can run in a browser and on a microcontroller.
+
+/// Samples per second, mono.
+pub const RATE: u32 = 16000
+const HOP: u64 = 160
+const WINDOW: u64 = 400
+const FFT: u64 = 512
+const BANDS: u64 = 20
+/// Numbers in one fingerprint: relative loudness and 12 cepstral coefficients.
+const MARKS: u64 = 13
+/// The longest word, in fingerprints. Anything longer is talk that is not meant for the pig.
+const LONGEST: u64 = 120
+const SHORTEST: u64 = 24
+/// Fingerprints kept from before the voice got loud, so that a soft beginning is not lost.
+const LEAD: u64 = 8
+/// This much silence ends a word.
+const PAUSE: u64 = 22
+/// Learned examples: three words, four of each.
+pub const EXAMPLES: u64 = 12
+
+@repr(C)
+pub struct Voice { pub word: u32, pub len: u32, pub marks: [f32; 1560] }
+
+/// Starts as all zeros.
+@repr(C)
+pub struct Ear {
+    pub known: [Voice; 12],
+    /// The word in progress and the last whole one.
+    pub now: Voice,
+    pub last: Voice,
+    pub pcm: [f32; 400],
+    pub filled: u32,
+    /// Loudness of the room and of the last 10 ms, in decibels.
+    pub room: f32,
+    pub level: f32,
+    pub frames: u32,
+    pub loud: u32,
+    pub quiet: u32,
+    /// 0 waiting, 1 inside a word, 2 talk that is too long.
+    pub phase: u32,
+    pub score: f32,
+    pub limit: f32,
+    pub re: [f32; 512],
+    pub im: [f32; 512],
+    pub mel: [f32; 20],
+    /// The room's own spectrum, and the strongest band of late.
+    pub hiss: [f32; 20],
+    pub peak: f32,
+    pub above: [f32; 121],
+    pub row: [f32; 121],
+}
+
+/// What a stretch of sound held.
+@derive(Copy, Eq, Show)
+pub enum Heard { Nothing, Stranger, Known { word: u32 } }
+
+/// Listens on. At most one word can end within `sound`, so give it no more than 100 ms at a time.
+pub fn Ear.hear(mut e: Ear, sound: [f32]) -> Heard {
+    let heard = Heard.Nothing
+    for x in sound {
+        e.pcm[e.filled.to_u64()] = x
+        e.filled += 1
+        if e.filled.to_u64() == WINDOW {
+            if e.frame() { heard = e.recall() }
+            for i in 0..WINDOW - HOP { e.pcm[i] = e.pcm[i + HOP] }
+            e.filled = (WINDOW - HOP).to_u32()
+        }
+    }
+    heard
+}
+
+/// Remembers the word just heard as one more example of `word`, replacing the oldest when full.
+pub fn Ear.learn(mut e: Ear, word: u32) {
+    let each = EXAMPLES / 3
+    let first = (word.to_u64() - 1) * each
+    let at = first
+    loop (i: u64 = 0) {
+        if i == each {
+            for k in first + 1..first + each {
+                e.known[k - 1].len = e.known[k].len
+                for m in 0..e.known[k].len.to_u64() * MARKS { e.known[k - 1].marks[m] = e.known[k].marks[m] }
+            }
+            at = first + each - 1
+            break
+        }
+        if e.known[first + i].len == 0 { at = first + i; break }
+        continue(i + 1)
+    }
+    copy(e.last, mut e.known[at])
+    e.known[at].word = word
+}
+
+/// Copies in place: a `Voice` is too big for a microcontroller's stack.
+priv fn copy(from: Voice, mut to: Voice) {
+    to.word = from.word
+    to.len = from.len
+    for i in 0..from.len.to_u64() * MARKS { to.marks[i] = from.marks[i] }
+}
+
+/// Drops the word in progress, for when the pig itself makes a noise.
+pub fn Ear.deafen(mut e: Ear) {
+    e.filled = 0
+    e.loud = 0
+    e.quiet = 0
+    e.phase = 0
+    e.now.len = 0
+}
+
+/// One fingerprint. True when a word has just ended.
+priv fn Ear.frame(mut e: Ear) -> bool {
+    let power: f32 = 0.0
+    for i in 0..WINDOW { power += e.pcm[i] * e.pcm[i] }
+    e.level = 10.0 * std.f32.log10(power / 400.0 + 0.0000000001)
+    if e.frames == 0 || e.level < e.room { e.room = e.level }
+    e.frames = std.num.min(e.frames + 1, 1000)
+    let gate = std.num.max(e.room, -70.0)
+    let loud = e.level > gate + (if e.phase == 0 { 12.0 } else { 8.0 })
+    // The room is learned slowly, and faster under endless noise.
+    e.room += if e.phase == 2 { 0.1 } else if e.phase == 0 { 0.03 } else { 0.0 }
+
+    if e.phase == 2 {
+        e.quiet = if loud { 0 } else { e.quiet + 1 }
+        if e.quiet.to_u64() >= PAUSE { e.deafen_phase() }
+        return false
+    }
+    if e.phase == 0 {
+        if e.now.len.to_u64() == LEAD {
+            for i in 0..(LEAD - 1) * MARKS { e.now.marks[i] = e.now.marks[i + MARKS] }
+            e.now.len -= 1
+        }
+        e.fingerprint()
+        e.loud = if loud { e.loud + 1 } else { 0 }
+        if e.loud >= 4 { e.phase = 1; e.quiet = 0 }
+        return false
+    }
+    if e.now.len.to_u64() == LONGEST { e.phase = 2; e.quiet = 0; return false }
+    e.fingerprint()
+    e.quiet = if loud { 0 } else { e.quiet + 1 }
+    if e.quiet.to_u64() < PAUSE { return false }
+    e.now.len -= (PAUSE - 3).to_u32()
+    e.phase = 0
+    e.loud = 0
+    let whole = e.now.len.to_u64() >= SHORTEST
+    if whole { copy(e.now, mut e.last) }
+    e.now.len = 0
+    whole
+}
+
+priv fn Ear.deafen_phase(mut e: Ear) { e.phase = 0; e.loud = 0; e.now.len = 0 }
+
+/// Appends the fingerprint of the current window: how loud, and the shape of the spectrum.
+priv fn Ear.fingerprint(mut e: Ear) {
+    for i in 0..FFT { e.re[i] = 0.0; e.im[i] = 0.0 }
+    for i in 0..WINDOW {
+        let sharp = e.pcm[i] - (if i > 0 { 0.97 * e.pcm[i - 1] } else { 0.0 })
+        e.re[i] = sharp * (0.54 - 0.46 * std.f32.cos(6.2831853 * i.to_f32() / 399.0))
+    }
+    fft(mut e.re, mut e.im)
+    for b in 0..BANDS { e.mel[b] = 0.0 }
+    // Triangular bands, evenly spaced on the mel scale between 120 and 7000 Hz.
+    let low = mel_of(120.0)
+    let step = (mel_of(7000.0) - low) / (BANDS + 1).to_f32()
+    for k in 4..224 {
+        let at = (mel_of(k.to_f32() * 31.25) - low) / step
+        if at < 0.0 { continue }
+        let below = at.to_u64()
+        let part = at - below.to_f32()
+        let p = e.re[k] * e.re[k] + e.im[k] * e.im[k]
+        if below >= 1 && below <= BANDS { e.mel[below - 1] += p * (1.0 - part) }
+        if below < BANDS { e.mel[below] += p * part }
+    }
+    // Takes the room away, then flattens whatever is far below the voice: only its shape counts.
+    e.peak *= 0.97
+    let hush: f32 = 0.0
+    for b in 0..BANDS {
+        if e.phase == 0 && e.loud == 0 { e.hiss[b] += (e.mel[b] - e.hiss[b]) * (if e.frames < 10 { 0.5 } else { 0.05 }) }
+        hush += e.hiss[b] * 0.05
+        e.mel[b] = std.num.max(e.mel[b] - e.hiss[b] * 1.5, 0.0)
+        e.peak = std.num.max(e.peak, e.mel[b])
+    }
+    let floor = std.num.max(e.peak * FAINT, hush * 2.0) + 0.0000001
+    for b in 0..BANDS { e.mel[b] = std.f32.ln(e.mel[b] + floor) }
+    let to = e.now.len.to_u64() * MARKS
+    e.now.marks[to] = e.level
+    for c in 1..MARKS {
+        let sum: f32 = 0.0
+        for b in 0..BANDS { sum += e.mel[b] * std.f32.cos(3.14159265 * c.to_f32() * (b.to_f32() + 0.5) / 20.0) }
+        e.now.marks[to + c] = sum * 0.1 * (1.0 + 11.0 * std.f32.sin(3.14159265 * c.to_f32() / 22.0))
+    }
+    e.now.len += 1
+}
+
+priv fn mel_of(hz: f32) -> f32 { 1127.0 * std.f32.ln(1.0 + hz / 700.0) }
+
+/// In-place radix-2 transform of 512 points.
+priv fn fft(mut re: [f32; 512], mut im: [f32; 512]) {
+    let j: u64 = 0
+    for i in 1..FFT {
+        let bit = FFT >> 1
+        while j & bit != 0 { j ^= bit; bit >>= 1 }
+        j |= bit
+        if i < j {
+            let a = re[i]
+            re[i] = re[j]
+            re[j] = a
+        }
+    }
+    let size: u64 = 2
+    while size <= FFT {
+        let half = size / 2
+        for k in 0..half {
+            let angle = -6.2831853 * k.to_f32() / size.to_f32()
+            let c = std.f32.cos(angle)
+            let s = std.f32.sin(angle)
+            let i = k
+            while i < FFT {
+                let xr = re[i + half] * c - im[i + half] * s
+                let xi = re[i + half] * s + im[i + half] * c
+                re[i + half] = re[i] - xr
+                im[i + half] = im[i] - xi
+                re[i] += xr
+                im[i] += xi
+                i += size
+            }
+        }
+        size *= 2
+    }
+}
+
+/// Makes the word independent of how loud it was and of the microphone, then looks for it.
+priv fn Ear.recall(mut e: Ear) -> Heard {
+    let n = e.last.len.to_u64()
+    let top: f32 = -200.0
+    for i in 0..n { top = std.num.max(top, e.last.marks[i * MARKS]) }
+    for i in 0..n { e.last.marks[i * MARKS] = std.num.max(e.last.marks[i * MARKS] - top, -40.0) * 0.1 }
+    for c in 1..MARKS {
+        let mean: f32 = 0.0
+        for i in 0..n { mean += e.last.marks[i * MARKS + c] }
+        mean = mean / n.to_f32()
+        for i in 0..n { e.last.marks[i * MARKS + c] -= mean }
+    }
+    let best: [f32; 4] = [FAR, FAR, FAR, FAR]
+    for k in 0..EXAMPLES {
+        if e.known[k].len == 0 { continue }
+        let w = e.known[k].word.to_u64()
+        best[w] = std.num.min(best[w], distance(e.last, e.known[k], mut e.above, mut e.row))
+    }
+    let word: u64 = 1
+    for w in 2..4 { if best[w] < best[word] { word = w } }
+    let rival = FAR
+    for w in 1..4 { if w != word { rival = std.num.min(rival, best[w]) } }
+    e.score = best[word]
+    e.limit = e.spread(word.to_u32())
+    if best[word] < e.limit && best[word] * CLEAR < rival { .Known { word: word.to_u32() } } else { .Stranger }
+}
+
+/// A band this much weaker than the strongest one is as good as silent.
+const FAINT: f32 = 0.03
+const LOOSE: u64 = 8
+const FAR: f32 = 1000000.0
+/// How much closer the word must be than the second best.
+const CLEAR: f32 = 1.1
+/// How far beyond the differences between its own examples a word may stray.
+const SLACK: f32 = 1.9
+
+/// The largest distance at which a sound still counts as `word`, from how much its examples differ.
+priv fn Ear.spread(mut e: Ear, word: u32) -> f32 {
+    let sum: f32 = 0.0
+    let pairs: f32 = 0.0
+    for a in 0..EXAMPLES {
+        for b in 0..a {
+            if e.known[a].len == 0 || e.known[b].len == 0 || e.known[a].word != word || e.known[b].word != word { continue }
+            let d = distance(e.known[a], e.known[b], mut e.above, mut e.row)
+            if d < FAR { sum += d; pairs += 1.0 }
+        }
+    }
+    if pairs == 0.0 { 0.0 } else { sum / pairs * SLACK }
+}
+
+/// Average difference between two words along the best stretching of time.
+priv fn distance(a: Voice, b: Voice, mut above: [f32; 121], mut row: [f32; 121]) -> f32 {
+    let n = a.len.to_u64()
+    let m = b.len.to_u64()
+    if n > m * 2 || m > n * 2 { return FAR }
+    // A quiet beginning or end may be missing on either side, so up to LOOSE marks there are free.
+    for j in 0..=m { above[j] = if j <= LOOSE { 0.0 } else { FAR } }
+    let best = FAR
+    for i in 1..=n {
+        row[0] = if i <= LOOSE { 0.0 } else { FAR }
+        for j in 1..=m {
+            let sum: f32 = 0.0
+            for c in 0..MARKS {
+                let d = a.marks[(i - 1) * MARKS + c] - b.marks[(j - 1) * MARKS + c]
+                sum += d * d
+            }
+            let d = std.f32.sqrt(sum)
+            row[j] = std.num.min(above[j - 1] + 2.0 * d, std.num.min(above[j], row[j - 1]) + d)
+        }
+        for j in 0..=m { above[j] = row[j] }
+        if i + LOOSE >= n { best = std.num.min(best, row[m]) }
+    }
+    for j in m - LOOSE..=m { best = std.num.min(best, above[j]) }
+    best / (n + m).to_f32()
+}
+
+/// For the hardware: 0 nothing yet, 1 a word she does not know, 2 and up a known word plus one.
+@export("ear_hear")
+pub fn ear_hear(mut e: Ear, sound: [f32]) -> u32 {
+    match e.hear(sound) { .Nothing => 0, .Stranger => 1, .Known { word } => word + 1 }
+}
+@export("ear_learn")
+pub fn ear_learn(mut e: Ear, word: u32) { e.learn(word) }
+@export("ear_deafen")
+pub fn ear_deafen(mut e: Ear) { e.deafen() }
+/// Loudness above the room, in decibels, for a level meter.
+@export("ear_level")
+pub fn ear_level(e: Ear) -> f32 { e.level - e.room }
+/// Distance of the last word times 1000 in the low half, the limit in the high half.
+@export("ear_score")
+pub fn ear_score(e: Ear) -> u32 {
+    std.num.min(e.score * 1000.0, 65535.0).to_u32() | (std.num.min(e.limit * 1000.0, 65535.0).to_u32() << 16)
+}

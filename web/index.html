@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><title>Symulator świnki</title>
-<meta name="claude:search" content="Symulator interaktywnej zabawki-świnki. Klepiesz ją po grzbiecie, karmisz butelką, dotykasz noska, mówisz do niej i pokazujesz jej twarz, a sterownik napisany w Blood i skompilowany do WebAssembly porusza nóżkami, noskiem i wybiera dźwięki. Różowa scena z rysunkową świnką, przyciski czujników i wykres silników.">
+<meta name="claude:search" content="Symulator interaktywnej zabawki-świnki. Klepiesz ją po grzbiecie, karmisz butelką, dotykasz noska, uczysz ją swoim głosem trzech słów, mówisz do niej i pokazujesz jej twarz, a sterownik napisany w Blood i skompilowany do WebAssembly porusza nóżkami, noskiem i wybiera dźwięki. Różowa scena z rysunkową świnką, przyciski czujników i wykres silników.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap">
 <style>
@@ -46,29 +46,30 @@ body{background:var(--bg);color:var(--ink);font:500 17px/1.45 'Baloo 2',system-u
 <text id="fx" x="560" y="70" font-size="34" font-weight="700" fill="var(--ink)" text-anchor="middle"></text>
 </svg></div></section>
 <style>
-#keys,#talk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding-block:18px 8px}#talk{padding-top:8px}#senses{margin:4px 0;font-weight:700}#mic[hidden]{display:none}
+#keys,#talk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding-block:18px 8px}#talk{padding-top:8px}#senses{margin:4px 0;font-weight:700}#bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin:4px 0}#meter{height:100%;background:var(--hot);transform:scaleX(0);transform-origin:left}#hint{display:block;font-size:17px}
 button{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:14px;min-height:52px;padding:8px 14px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button.on,button[aria-pressed=true]{background:var(--hot);color:var(--bg)}
 .row{display:flex;flex-wrap:wrap;gap:8px 22px;padding-block:8px}.set{display:flex;gap:4px;align-items:center}.set button{min-height:44px}
 #trace{display:block;width:100%;height:150px}.k{margin:14px 0 2px;font-weight:700;font-size:20px}small{font-size:15px}
 </style>
 <main class="in"><div id="keys"></div><p class="k">Powiedz i pokaż</p><div id="talk"></div><p id="senses"></p>
-<small id="hint">Polecenie działa do 5 s po imieniu.</small>
+<div id="bar" aria-hidden="true"><div id="meter"></div></div><small id="hint" role="status">Polecenie działa do 5 s po imieniu.</small><small>Mikrofon najpierw uczy się Twojego głosu: trzy słowa po trzy razy. Nagrania nie opuszczają telefonu.</small>
 <p class="k">Reszta</p><small>Przytrzymaj przycisk albo dotknij świnki. Kichnięcie wymaga 3 s z ręką przy nosku, buziak 2 s dotyku.</small>
 <div class="row"><div class="set" id="power" role="group" aria-label="Przełącznik na brzuchu"></div><div class="set" id="speed" role="group" aria-label="Tempo czasu"></div><div class="set"><button id="sound" aria-pressed="true">Dźwięk</button></div></div>
 <p class="k">Co dostają silniki</p><canvas id="trace" role="img" aria-label="Moc silnika nóżek i noska z ostatnich 8 sekund"></canvas>
 <p><small>Decyzje podejmuje sterownik napisany w Blood, w tym samym pliku WebAssembly, z którego powstaje kod na mikrokontroler. Strona udaje tylko czujniki, silniki i głośnik; dźwięki są zastępcze.</small></p></main>
+<i id="hotc" hidden style="color:var(--hot)"></i>
 <script>{
 const WASM="@@WASM@@";
 const $=i=>document.getElementById(i),calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
 const KEYS=[[1,"Klepnij w grzbiet"],[2,"Ręka przy nosku"],[6,"Dotknij noska"],[8,"Butelka"],[16,"Przycisk na obroży"],[32,"Zablokuj nóżki"]],WORDS=[[1,"Dendi!"],[2,"Tańcz!"],[3,"Chodź!"]];
 const MOODS=[["Czeka","Poklep ją po grzbiecie."],["Idzie na spacer","Spróbuj zablokować jej nóżki."],["Tańczy","Do przodu, do tyłu, w rytmie."],["Wącha","Trzymaj rękę dalej, zaraz kichnie."],["Kicha","Na zdrowie!"],["Przytula się","Nie puszczaj noska."],["Daje buziaka","Należał się."],["Je","Zabierz butelkę, kiedy zechcesz."],["Prosi o uwagę","Zostawiona sama w końcu zaśnie."],["Śpi","Budzi ją tylko przycisk na obroży."],["Au!","Silnik nóżek stanął w 30 ms. Ruszy po nowym klepnięciu."],["Tryb zmieniony","Teraz klepnięcie zaczyna"],["Słucha","Powiedz „tańcz” albo „chodź”."],["Cieszy się","Tylko raz na wizytę."]];
 const FX=["","","Chrum!","Kwiii!","Chrr…","Niuch niuch","A psik!","Mmm…","Cmok!","Mniam","♪ ♫","Au!","Spacer!","Taniec!","Hi hi!"];
-let e,p=65280,down=new Map(),power="ON",speed=1,held=0,least=0,legs=0,snout=0,phase=0,fxAt=0,now=0,off=false,mood=0,sound=true,ac,face=0,ears=false,eyes=false,light=false,heard="",heardAt=0;const said=[];
+let e,p=65280,down=new Map(),power="ON",speed=1,held=0,least=0,legs=0,snout=0,phase=0,fxAt=0,now=0,off=false,mood=0,sound=true,ac,face=0,ears=false,eyes=false,light=false,heard="",heardAt=0,lesson=-1;const said=[];
 const trace=[];
 
 const bin=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
-WebAssembly.instantiate(bin,{}).then(r=>{e=r.instance.exports;requestAnimationFrame(frame)},()=>{$("mood").textContent="Brak WebAssembly";$("say").textContent="Ta przeglądarka nie uruchomi sterownika."});
+WebAssembly.instantiate(bin,{}).then(r=>{e=r.instance.exports;openEar();requestAnimationFrame(frame)},()=>{$("mood").textContent="Brak WebAssembly";$("say").textContent="Ta przeglądarka nie uruchomi sterownika."});
 const boot=()=>{new Uint8Array(e.memory.buffer,p,256).fill(0);off=false;legs=snout=0};
 
 function tone(at,f,to,len,type,vol){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(bus);o.start(t);o.stop(t+len)}
@@ -92,6 +93,7 @@ function play(c){
   if(c===13){tone(0,523,523,.12,"triangle",.5);tone(.14,659,659,.12,"triangle",.5);tone(.28,784,784,.3,"triangle",.5)}
 }
 function tick(){
+  if(lesson>=0){legs=snout=0;return} // Quiet in class: she would hear herself.
   now++;
   if(power==="OFF"){legs=snout=0}
   else if(off){ // Only the collar button reaches a chip in deep sleep.
@@ -108,7 +110,7 @@ function tick(){
   phase+=legs/60*.12;trace.push([legs,snout]);if(trace.length>800)trace.shift();
 }
 function gather(){held=0;for(const s of down.values())held|=s;for(const b of $("keys").children)b.classList.toggle("on",(held&b.dataset.s)==b.dataset.s)}
-function press(id,s){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume();down.set(id,s);least=0;gather()}
+function press(id,s){wake();down.set(id,s);least=0;gather()}
 function release(id){if(down.delete(id))least=8*speed}
 
 let last=0,debt=0,shown="";
@@ -118,7 +120,7 @@ function frame(t){
 }
 function draw(){
   const m=e.pig_mood(p);mood=m&255;const dance=m>>8&1;
-  let [h,s]=MOODS[mood];if(mood===11)s+=dance?" taniec.":" spacer.";if(off){h="Uśpiona";s="Zasilanie odcięte, czeka na przycisk na obroży."}if(power==="OFF"){h="Wyłączona";s="Przesuń przełącznik na ON."}
+  let [h,s]=MOODS[mood];if(lesson>=0){h="Uczy się słów";s="Mów tak, jak zwykle do niej mówisz."}if(mood===11)s+=dance?" taniec.":" spacer.";if(off){h="Uśpiona";s="Zasilanie odcięte, czeka na przycisk na obroży."}if(power==="OFF"){h="Wyłączona";s="Przesuń przełącznik na ON."}
   if(h+s!==shown){shown=h+s;$("mood").textContent=h;$("say").textContent=s}
   const k=calm?.3:1,sw=Math.sin(phase)*18*k*(legs?1:0);
   $("l1").setAttribute("transform",`rotate(${-sw} 227 250)`);$("l3").setAttribute("transform",`rotate(${sw} 367 250)`);
@@ -141,19 +143,49 @@ function draw(){
   line(0,56,.55);line(1,146,.27);
 }
 $("keys").innerHTML=KEYS.map(([s,n])=>`<button data-s="${s}">${n}</button>`).join("");
-function wake(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume()}
-$("talk").innerHTML=WORDS.map(([w,n])=>`<button data-w="${w}">${n}</button>`).join("")+`<button id="face" aria-pressed="false">Pokaż twarz</button><button id="mic" aria-pressed="false" hidden>Mów do niej</button>`;
+function wake(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume();if(!mic)route("playback")}
+$("talk").innerHTML=WORDS.map(([w,n])=>`<button data-w="${w}">${n}</button>`).join("")+`<button id="face" aria-pressed="false">Pokaż twarz</button><button id="mic" aria-pressed="false">Mikrofon</button><button id="teach">Naucz słów</button>`;
 for(const b of $("talk").querySelectorAll("[data-w]"))b.onclick=()=>{wake();said.push(+b.dataset.w)};
 $("face").onclick=()=>{wake();face=face?0:128;$("face").setAttribute("aria-pressed",!!face)};
-// Real words, where the browser offers dictation. Every phrase is scanned as it grows.
-(async()=>{
-  const d=await window.claude?.use?.("dictation").catch(()=>null);if(!d)return;
-  const mic=$("mic");let on=false,done=0;mic.hidden=false;
-  const scan=t=>{const f=[...t.toLowerCase().matchAll(/(d[eaę]n+d[iy]e?)|(ta[nń]cz)|(chod[zź]|choć)/g)].map(m=>m[1]?1:m[2]?2:3);for(;done<f.length;done++)said.push(f[done])};
-  d.onPartial(v=>scan(v.text));d.onFinal(v=>{scan(v.text);done=0});
-  d.onState(v=>{on=v.state==="listening";mic.setAttribute("aria-pressed",on)});
-  mic.onclick=()=>{wake();if(on)d.stop();else d.start().catch(()=>{$("hint").textContent="Mikrofon jest tu niedostępny. Użyj przycisków."})};
-})();
+// Her real ears: the microphone goes through ear.blood, which knows only the words taught here.
+const EAR=65536,SOUND=EAR+253952,EARS=253952,NAMES=["Dendi","Tańcz","Chodź"],KEY="dendi-ear-1";
+let mic,taught=false,rest=[],lag=0;
+const hint=t=>{$("hint").textContent=t};
+const ask=()=>hint(`Powiedz „${NAMES[lesson/3|0]}” (${lesson%3+1} z 3).`);
+const IDLE="Polecenie działa do 5 s po imieniu.",READY="Słucham. Powiedz „Dendi”, a gdy obroża zaświeci, „tańcz” albo „chodź”.";
+function openEar(){ // Room for the ear behind the pig's own page, and the voices taught last time.
+  if(e.memory.buffer.byteLength<=EAR)e.memory.grow(4);
+  try{const b=localStorage.getItem(KEY);if(b){new Uint8Array(e.memory.buffer,EAR,EARS).set(Uint8Array.from(atob(b),c=>c.charCodeAt(0)));taught=true}}catch{}
+}
+function saveEar(){try{const m=new Uint8Array(e.memory.buffer,EAR,12*6248);let t="";for(let i=0;i<m.length;i+=8192)t+=String.fromCharCode(...m.subarray(i,i+8192));localStorage.setItem(KEY,btoa(t))}catch{}}
+function listen(chunk){ // 20 ms at 16 kHz
+  const busy=lesson<0&&!(ears&&power!=="OFF"&&!off);
+  if(busy){lag=15;e.ear_deafen(EAR);return}
+  if(lag>0){lag--;return}
+  new Float32Array(e.memory.buffer,SOUND,320).set(chunk);
+  const r=e.ear_hear(EAR,SOUND,320),l=e.ear_level(EAR);$("meter").style.transform=`scaleX(${Math.max(0,Math.min(1,l/45))})`;
+  if(!r)return;
+  if(lesson>=0){
+    e.ear_learn(EAR,(lesson/3|0)+1);lesson++;
+    if(lesson<9)ask();else{lesson=-1;taught=true;saveEar();hint(READY)}
+  }else if(r>1)said.push(r-1);
+}
+function stopMic(){mic?.stream.getTracks().forEach(t=>t.stop());mic?.node.disconnect();mic=null;lesson=-1;rest=[];$("mic").setAttribute("aria-pressed","false");$("meter").style.transform="scaleX(0)";route("playback");hint(IDLE)}
+function route(type){try{if(navigator.audioSession)navigator.audioSession.type=type}catch{}}
+async function startMic(again){
+  wake();
+  if(!mic){
+    let stream;route("play-and-record");
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}})}
+    catch(x){route("playback");hint(x?.name==="NotFoundError"?"Nie widzę mikrofonu w tym urządzeniu.":"Brak zgody na mikrofon. W aplikacji Claude strony go nie dostają: skopiuj link i wklej go w Safari lub Chrome. Jeśli właśnie wyrażasz zgodę, stuknij jeszcze raz.");return}
+    const src=ac.createMediaStreamSource(stream),node=ac.createScriptProcessor(2048,1,1),step=ac.sampleRate/16000;let at=0,sum=0,n=0;
+    node.onaudioprocess=v=>{for(const x of v.inputBuffer.getChannelData(0)){sum+=x;n++;at++;if(at>=step){at-=step;rest.push(sum/n);sum=n=0;if(rest.length===320){listen(rest);rest=[]}}}};
+    src.connect(node);node.connect(ac.destination);mic={stream,node};$("mic").setAttribute("aria-pressed","true");
+  }
+  if(again||!taught){new Uint8Array(e.memory.buffer,EAR,EARS).fill(0);taught=false;lesson=0;bus?.disconnect();bus=null;ask()}else hint(READY);
+}
+$("mic").onclick=()=>mic?stopMic():startMic(false);
+$("teach").onclick=()=>startMic(true);
 for(const el of document.querySelectorAll("[data-s]")){
   const s=+el.dataset.s;
   el.addEventListener("pointerdown",v=>{press(v.pointerId,s);if(el.setPointerCapture)el.setPointerCapture(v.pointerId)});
@@ -167,4 +199,4 @@ function choose(id,opts,cur,fn){const b=$(id);b.innerHTML=opts.map(o=>`<button a
 choose("power",[["ON","ON"],["OFF","OFF"],["SKLEP","TRY ME"]],"ON",v=>{if(v==="OFF"&&bus){bus.disconnect();bus=null}if(power==="OFF"&&v!=="OFF"&&e)boot();power=v});
 choose("speed",[[1,"Czas ×1"],[10,"×10"]],1,v=>speed=v);
 $("sound").onclick=v=>{sound=!sound;v.currentTarget.setAttribute("aria-pressed",sound);if(!sound&&bus){bus.disconnect();bus=null}};
-}</script><i id="hotc" hidden style="color:var(--hot)"></i></body></html>
+}</script></body></html>

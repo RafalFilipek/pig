@@ -1,0 +1,76 @@
+namespace pig
+
+// Hearing, on made-up words: hums whose two tones glide the way vowels do.
+
+/// A hum of `len` samples; its tones glide from the first pair of frequencies to the second.
+priv fn hum(mut e: Ear, from: [f32; 2], to: [f32; 2], len: u32, gain: f32) -> Heard {
+    let heard = Heard.Nothing
+    let phase: [f32; 2] = [0.0, 0.0]
+    let noise: u32 = 1
+    // 0.5 s of quiet before and after.
+    for i: u32 in 0..len + 16000 {
+        noise = (noise * 1103 + 12345) % 65536
+        let x = (noise.to_f32() / 65536.0 - 0.5) * 0.001
+        if i >= 8000 && i < 8000 + len {
+            let part = (i - 8000).to_f32() / len.to_f32()
+            for k in 0..2 {
+                phase[k] += 6.2831853 * (from[k] + (to[k] - from[k]) * part) / 16000.0
+                if phase[k] > 6.2831853 { phase[k] -= 6.2831853 }
+                x += gain * std.f32.sin(phase[k])
+            }
+        }
+        let h = e.hear([x])
+        if h != .Nothing { heard = h }
+    }
+    heard
+}
+
+priv fn deaf() -> Ear {
+    let quiet = Voice { word: 0, len: 0, marks: [0.0; 1560] }
+    Ear {
+        known: [quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone()],
+        now: quiet.clone(), last: quiet.clone(), pcm: [0.0; 400], filled: 0, room: 0.0, level: 0.0, frames: 0, loud: 0, quiet: 0, phase: 0, score: 0.0, limit: 0.0,
+        re: [0.0; 512], im: [0.0; 512], mel: [0.0; 20], hiss: [0.0; 20], peak: 0.0, above: [0.0; 121], row: [0.0; 121],
+    }
+}
+
+priv fn taught() -> Ear {
+    let e = deaf()
+    for n: u32 in 0..3 {
+        let len = 7000 + n * 900
+        assert hum(mut e, [300.0, 900.0], [500.0, 2200.0], len, 0.1) != .Nothing
+        e.learn(1)
+        assert hum(mut e, [700.0, 1200.0], [300.0, 2600.0], len, 0.1) != .Nothing
+        e.learn(2)
+        assert hum(mut e, [400.0, 3000.0], [800.0, 1100.0], len, 0.1) != .Nothing
+        e.learn(3)
+    }
+    e
+}
+
+test "ear: learned words are known again, faster, slower and quieter" {
+    let e = taught()
+    assert hum(mut e, [300.0, 900.0], [500.0, 2200.0], 7500, 0.02) == Heard.Known { word: 1 }
+    assert hum(mut e, [700.0, 1200.0], [300.0, 2600.0], 9000, 0.3) == Heard.Known { word: 2 }
+    assert hum(mut e, [400.0, 3000.0], [800.0, 1100.0], 8000, 0.05) == Heard.Known { word: 3 }
+}
+
+test "ear: other words, clicks, silence and long talk are not commands" {
+    let e = taught()
+    assert hum(mut e, [500.0, 2200.0], [300.0, 900.0], 8000, 0.1) == .Stranger
+    assert hum(mut e, [2500.0, 400.0], [6000.0, 1500.0], 8000, 0.1) == .Stranger
+    assert hum(mut e, [300.0, 900.0], [500.0, 2200.0], 1200, 0.1) == .Nothing
+    assert hum(mut e, [300.0, 900.0], [500.0, 2200.0], 8000, 0.0) == .Nothing
+    assert hum(mut e, [300.0, 900.0], [500.0, 2200.0], 40000, 0.1) == .Nothing
+}
+
+test "ear: a word cut by the pig's own noise is forgotten" {
+    let e = taught()
+    for _ in 0..4000 { let _ = e.hear([0.0]) }
+    for i: u32 in 0..4000 { let _ = e.hear([0.2 * std.f32.sin(i.to_f32() * 0.2)]) }
+    assert e.now.len > 0
+    e.deafen()
+    let heard = Heard.Nothing
+    for _ in 0..8000 { heard = e.hear([0.0]) }
+    assert heard == .Nothing
+}
