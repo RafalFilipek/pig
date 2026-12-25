@@ -1,0 +1,16 @@
+// out/dendi-raw.glb -> web/dendi.glb: the same model in smaller numbers. Read back by web/dendi.js.
+import fs from'fs';const b=fs.readFileSync(new URL('out/dendi-raw.glb',import.meta.url)),jl=b.readUInt32LE(12),j=JSON.parse(b.subarray(20,20+jl)),bin=b.subarray(28+jl);
+const acc=i=>{const a=j.accessors[i],v=j.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type],K={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType],at=bin.byteOffset+(v.byteOffset||0)+(a.byteOffset||0);return{n,d:new K(b.buffer.slice(at,at+a.count*n*K.BYTES_PER_ELEMENT))}};
+const chunks=[],views=[];let off=0;const put=t=>{const u=Buffer.from(t.buffer,t.byteOffset,t.byteLength);while(off%4){chunks.push(Buffer.alloc(1));off++}views.push([off,t.constructor.name[0]+t.BYTES_PER_ELEMENT,t.length]);chunks.push(u);off+=u.length;return views.length-1};
+const r=(x,k)=>Math.round(Math.max(-1,Math.min(1,x))*k),S=4,D=.8,out={meshes:[]};// places within 4 units, face changes within .8
+const nodes=j.nodes;
+for(const n of nodes.filter(n=>n.mesh!==undefined)){const m=j.meshes[n.mesh],p=m.primitives[0],A=p.attributes,P=acc(A.POSITION).d,N=acc(A.NORMAL).d,c=acc(A.COLOR_0),J=acc(A.JOINTS_0).d,W=acc(A.WEIGHTS_0).d,I=acc(p.indices).d,v=P.length/3;
+  const col=new Uint8Array(v*3);for(let i=0;i<v;i++)for(let k=0;k<3;k++)col[i*3+k]=Math.round(255*Math.sqrt(Math.max(0,Math.min(1,c.d[i*c.n+k]*(c.d instanceof Float32Array?1:1/(c.d instanceof Uint8Array?255:65535))))));
+  const jw=new Uint8Array(v*3);for(let i=0;i<v;i++){const o=[0,1,2,3].map(k=>[W[i*4+k],J[i*4+k]]).sort((a,b)=>b[0]-a[0]);jw[i*3]=o[0][1];jw[i*3+1]=o[1][0]>0?o[1][1]:o[0][1];jw[i*3+2]=Math.round(255*o[0][0]/(o[0][0]+o[1][0]))}
+  const e={name:n.name,count:v,position:put(Int16Array.from(P,x=>r(x/S,32767))),normal:put(Int8Array.from(N,x=>r(x,127))),color:put(col),skin:put(jw),index:put(v<65536?Uint16Array.from(I):I),shapes:[]};
+  (p.targets||[]).forEach((t,i)=>{const d=acc(t.POSITION).d,q=acc(t.NORMAL).d,ids=[];for(let k=0;k<v;k++)if(Math.hypot(d[k*3],d[k*3+1],d[k*3+2])>2e-4||Math.hypot(q[k*3],q[k*3+1],q[k*3+2])>.02)ids.push(k);
+    const x=new Int16Array(ids.length*3),y=new Int8Array(ids.length*3);ids.forEach((k,o)=>{for(let a=0;a<3;a++){x[o*3+a]=r(d[k*3+a]/D,32767);y[o*3+a]=r(q[k*3+a]/2,127)}});e.shapes.push({name:m.extras.targetNames[i],at:put(Uint16Array.from(ids)),move:put(x),turn:put(y)})});out.meshes.push(e)}
+const joints=j.skins[0].joints,up={};nodes.forEach((n,i)=>(n.children||[]).forEach(c=>up[c]=i));out.bones=joints.map(i=>({name:nodes[i].name,up:joints.indexOf(up[i]),at:(nodes[i].translation||[0,0,0]).map(x=>+x.toFixed(5))}));
+out.views=views;out.scale=[S,D];let J=Buffer.from(JSON.stringify({asset:{version:'2.0',generator:'model/pack.mjs'},extras:out}));J=Buffer.concat([J,Buffer.alloc((4-J.length%4)%4,32)]);let B=Buffer.concat(chunks);B=Buffer.concat([B,Buffer.alloc((4-B.length%4)%4)]);
+const h=Buffer.alloc(20);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(28+J.length+B.length,8);h.writeUInt32LE(J.length,12);h.write('JSON',16);const g=Buffer.alloc(8);g.writeUInt32LE(B.length);g.write('BIN\0',4);fs.writeFileSync(new URL('../web/dendi.glb',import.meta.url),Buffer.concat([h,J,g,B]));
+console.log('web/dendi.glb',28+J.length+B.length,'bytes',out.meshes.map(m=>m.name+' '+m.count).join(', '));
