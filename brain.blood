@@ -57,6 +57,8 @@ pub struct Brain {
     pub plan: Mood = Mood.Idle,
     /// In `Listen`: she has already asked once to hear the command again.
     pub again: bool = false,
+    /// For one tick: a pat while she eats. She is happy about it and goes on eating.
+    pub glad: bool = false,
     /// The previous senses. The pig reacts to a touch beginning, never to one that lasts,
     /// so a jammed sensor cannot keep it busy.
     pub was: Senses = Senses {},
@@ -203,7 +205,7 @@ pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
     }
     if mood is .Some(m) { return Brain { mood: m, t: 0, gait, plan, again, was } }
     // Sleep has no end of its own, so its clock stops once the snoring is over.
-    Brain { mood: b.mood, t: if b.mood is .Asleep && b.t >= tempo.snore { b.t } else { b.t + 1 }, gait, plan: b.plan, again: b.again, was }
+    Brain { mood: b.mood, t: if b.mood is .Asleep && b.t >= tempo.snore { b.t } else { b.t + 1 }, gait, plan: b.plan, again: b.again, glad: patted && b.mood is .Eat, was }
 }
 
 priv fn Brain.after(b: Brain, limit: u32, then: Mood) -> Option<Mood> {

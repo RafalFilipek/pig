@@ -220,6 +220,18 @@ test "words: she gives five whole seconds after her own voice, and again after a
     assert more >= 499 && more <= 501
 }
 
+test "feeding: a pat makes her glad and she eats on" {
+    let p = Pig {}
+    let _ = p.tick(Senses { wish: .Eat }, HOME)
+    let _ = hold(mut p, NOTHING, 100)
+    let t = p.brain.t
+    let s = hold(mut p, BACK, 50)
+    assert s.moods == [Mood.Eat] && p.brain.t == t + 50
+    let glad: u32 = 0
+    for c in s.clips { if c == Clip.Glad { glad += 1 } }
+    assert glad == 1
+}
+
 test "pictures: a finger on one needs no name, even while she plays, but wakes nobody except with the sun" {
     let p = Pig {}
     let _ = p.tick(Senses { wish: .Flip }, HOME)

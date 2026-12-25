@@ -77,7 +77,7 @@ window.Dendi3D=function(canvas,skin){
   // Three seams mark the back of the hand.
   const seams=[5,9,13].map(i=>{const m=new T.Mesh(new T.CapsuleGeometry(.022,.2,4,8),new T.MeshStandardMaterial({color:0x5a1c30}));glove.add(m);return[m,i]});
   glove.visible=false;scene.add(glove);const palmAt=new T.Vector3(),Y=new T.Vector3(0,1,0);
-  let w=0,h=0,blink=2,dark=0,look={x:0,y:0},sit=0,shut=0,open=0,perk=0,hop=0,last=0,walk=0,lean=0,air=0,turn=0,glow=0,back=0,wasUp=false;
+  let w=0,h=0,blink=2,dark=0,look={x:0,y:0},sit=0,shut=0,open=0,perk=0,hop=0,last=0,walk=0,lean=0,fond=0,slide=0,strip=0,air=0,turn=0,glow=0,back=0,wasUp=false;
   const near=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
   function size(){const c=canvas.clientWidth,d=canvas.clientHeight;if(c===w&&d===h)return;w=c;h=d;r.setSize(w,h,false);cam.aspect=w/h;const far=cam.aspect<1?9+3*(1-cam.aspect):9;cam.userData.far=far;cam.updateProjectionMatrix()}
   const ray=new T.Raycaster(),spot=new T.Vector3();
@@ -85,6 +85,8 @@ window.Dendi3D=function(canvas,skin){
     puff,pig,head,scene,cam,touch,
     // Where her face is on the page, in pixels.
     where(){head.getWorldPosition(spot).project(cam);return{x:(spot.x+1)/2*canvas.clientWidth,y:(1-spot.y)/2*canvas.clientHeight}},cheer(){hop=1;puff("♥",5)},
+    // A small thank-you for a pat: hearts and a wriggle, whatever else she is doing.
+    nuzzle(){fond=1;puff("♥",4)},
     hit(x,y){ray.setFromCamera(new T.Vector2(x,y),cam);const q=ray.intersectObjects(touch,false)[0];return q?{s:q.object.userData.s,at:q.point}:null},
     // `marks`: 21 points in mirrored picture coordinates, or null. Says what the hand is over.
     hand(marks){
@@ -113,7 +115,9 @@ window.Dendi3D=function(canvas,skin){
       world.rotation.x=-s.phase*.055;clouds.position.x=Math.sin(t*.05)*1.5;
       const m=s.mood,tau=Math.PI*2,flat=x=>x*x*(3-2*x),bed=m===20?Math.min(1,Math.max(0,(s.t-250)/300)):0,abed=s.sleep?1:bed;
       // She stands back a little to make room for a somersault.
-      back=near(back,m===15?.8:m===14?.4:0,4,dt);{const slim=Math.max(0,1.25-cam.aspect);cam.position.set(0,2.35+back*.3,cam.userData.far+back*(1.6+slim*6));cam.lookAt(0,1.72+back*.35,0)}
+      back=near(back,m===15?.8:m===14?.4:0,4,dt);{const slim=Math.max(0,1.25-cam.aspect);cam.position.set(0,2.35+back*.3,cam.userData.far+back*(1.6+slim*6));cam.lookAt(0,1.72+back*.35,0);
+        // During a lesson the sheet covers the lower part, so the picture slides until her face is in what is left.
+        slide=near(slide,s.strip?1:0,6,dt);if(slide>.01){if(s.strip)strip=s.strip;cam.updateMatrixWorld();cam.clearViewOffset();const y=(1-spot.set(0,2.18,.8).project(cam).y)/2*h,zoom=Math.min(1,strip/(h*.62)),z=1+(zoom-1)*slide;cam.setViewOffset(w,h,(w-w/z)/2,y-(strip/2/z)*slide-y*(1-slide),w/z,h/z)}else if(cam.view)cam.clearViewOffset()}
       const move=s.legs!==0&&m!==14&&m!==15,st=Math.sin(s.phase),amp=near(walk,move?1:0,10,dt);walk=amp;
       sit=near(sit,abed,3,dt);
       legs.forEach((l,i)=>{const p=(i===0||i===3?1:-1)*st*amp*k;l.rotation.x=p*.55+(i<2?-1.15:1.1)*sit;l.position.y=.75-.42*sit+Math.max(0,p)*.1;l.position.z=(i<2?.42:-.75)+(i<2?.2:-.1)*sit});
@@ -125,8 +129,9 @@ window.Dendi3D=function(canvas,skin){
       look.x=near(look.x,s.gaze.x,7,dt);look.y=near(look.y,s.gaze.y,7,dt);glow=near(glow,s.wide&&m!==21?1:0,5,dt);halo.material.opacity=glow*.85;
       // Puzzled: her head to one side, then to the other, as if to say "hm?".
       const huh=s.huh<1.7&&!s.sleep?Math.sin(Math.min(1,s.huh/.35)*1.57)*(s.huh<1?1:-.7)*(s.huh>1.4?(1.7-s.huh)/.3:1):0;lean=near(lean,huh*.42,9,dt);
+      fond=Math.max(0,fond-dt*.9);
       const jerk=s.mood===4?(s.snout?.42:-.22):0;
-      head.rotation.y=near(head.rotation.y,abed>.6?.12:s.wide?0:look.x*.42,8,dt);head.rotation.x=near(head.rotation.x,abed>.6?.34:m===20?-.2*Math.sin(Math.min(1,s.t/140)*Math.PI):s.wide?-.06:jerk-look.y*.26+(m===7?Math.sin(s.t*.2)*.05:0),jerk?26:8,dt);head.rotation.z=near(head.rotation.z,(abed>.6?.16:lean+(m===16?.16:0))+(s.mood===2?Math.sin(t*6.5+1)*.13*k:0),7,dt);
+      head.rotation.y=near(head.rotation.y,abed>.6?.12:s.wide?0:look.x*.42,8,dt);head.rotation.x=near(head.rotation.x,abed>.6?.34:m===20?-.2*Math.sin(Math.min(1,s.t/140)*Math.PI):s.wide?-.06:jerk-look.y*.26+(m===7?Math.sin(s.t*.2)*.05:0),jerk?26:8,dt);head.rotation.z=near(head.rotation.z,(abed>.6?.16:lean+(m===16?.16:0)+Math.sin(fond*12)*.2*fond*k)+(s.mood===2?Math.sin(t*6.5+1)*.13*k:0),7,dt);
       head.position.z=.72+(s.mood===6?.18:0);head.position.y=.78-.12*sit+breath*2;
       snout.position.z=1.2+s.snout*.0011*k;snout.position.y=-.2+s.snout*.0007*k;snout.rotation.z=s.snout?Math.sin(t*30)*.05*k:0;
       perk=near(perk,s.listen||m===13||m===19?1:abed>.5||m===18?-1:Math.min(1,s.hear*1.5),10,dt);

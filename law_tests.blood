@@ -103,6 +103,9 @@ impl verify.Model<Brain, Senses> for AnyChild {
             if n.mood is .Jump | .Flip && b.mood != n.mood && !(b.mood is .Got && b.plan == n.mood) { broken.push(law("jump")) }
             // Without the bottle she eats only when called to.
             if n.mood is .Eat && !(b.mood is .Eat) && !s.mouth && !(b.mood is .Got && b.plan is .Eat) { broken.push(law("eat")) }
+            // A pat while she eats makes her glad, once, and never ends the meal.
+            if n.glad != (patted && b.mood is .Eat && n.mood is .Eat && n.t != 0) { broken.push(law("glad")) }
+            if patted && b.mood is .Eat && b.t + 1 < TINY.eat && !(n.mood is .Eat) && m.live(b, Senses { back: false, ..s }).mood is .Eat { broken.push(law("glad")) }
             // Over her own answer no word counts; while she is busy only her name does, asleep also the waking word.
             let minded = !deaf && (b.mood is .Listen || s.word is .Dendi || (abed && s.word is .Wake))
             if !minded && !(s.word is .None) && n.mood != wordless.mood { broken.push(law("deaf")) }

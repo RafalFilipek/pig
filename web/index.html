@@ -97,7 +97,11 @@ details{margin:24px 0 32px}summary{cursor:pointer;font-weight:700;min-height:44p
 #rec[data-s=rec]{border-radius:50%;background:#2fae5a;color:#fff;padding:18px;box-shadow:0 0 0 calc(10px + var(--k,0)*16px) #2fae5a66,0 0 0 calc(18px + var(--k,0)*46px) #2fae5a33}
 #judge{display:flex;justify-content:center;align-items:center;gap:18px}#judge button{width:96px;height:96px;padding:20px;border-radius:32px}#judge #ok{width:128px;height:128px;border-radius:50%;background:#fff;border:7px solid #2fae5a;padding:16px}
 #steps{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:14px}#steps button{padding:4px 2px 6px;border-radius:16px;min-height:60px}#steps svg{width:min(100%,52px);margin:auto}#steps span{display:block;font-size:12px;line-height:1;letter-spacing:1px;color:#e09a00}#steps [aria-pressed=true]{background:#fff;outline:4px solid #ff9db0;color:#43162a}
-@media (max-width:480px){#steps{grid-template-columns:repeat(5,1fr)}#card{width:min(26vh,190px)}}
+@media (max-width:480px){#steps{grid-template-columns:repeat(5,1fr)}}
+#steps{margin-top:8px}#steps svg{width:42px}#steps button{min-height:56px}
+#lesson{padding-top:8px}#lesson>div{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px}#lesson>div>*{grid-column:1/-1;min-width:0}
+#lesson #card{grid-column:1;grid-row:2/4;width:124px;margin:4px 0 0;padding:8px;border-radius:32px}#lesson #word{grid-column:2;grid-row:2;align-self:end}#lesson #stars{grid-column:2;grid-row:3;margin:0;gap:4px;align-self:start}#lesson #stars span{width:56px;height:56px}
+#rec{width:112px;height:112px;margin:12px auto 0}#judge{margin-top:12px}#judge #ok{width:112px;height:112px}#judge button{width:84px;height:84px;padding:16px}#head button{min-height:54px}
 @keyframes pop{0%{transform:scale(0) rotate(-40deg)}}
 </style>
 <section id="lesson" role="dialog" aria-label="Nauka słów" hidden><div>

@@ -26,7 +26,7 @@ function tick(){
   if(on){
     const a=e.pig_tick(PIG,held|hand|face|camFace|word<<8|wish<<12|(power==="SKLEP"?64:0));
     legs=a<<24>>24;snout=a>>>8&255;const c=a>>>16&255;
-    if(c>1){V.clip(c);if(SIGN[c])D.puff(SIGN[c],c===8||c===14?6:1,c===4?.9:c===6?0:.8,c===6?1.6:2.5);talkFrom=now;talkTill=now+(VOICE[c]||0)*100}else if(c===1&&!V.talking)V.quiet()
+    if(c>1){V.clip(c);if(c===25)D.nuzzle();if(SIGN[c])D.puff(SIGN[c],c===8||c===14?6:1,c===4?.9:c===6?0:.8,c===6?1.6:2.5);talkFrom=now;talkTill=now+(VOICE[c]||0)*100}else if(c===1&&!V.talking)V.quiet()
     if(mood===2&&now%48===0)D.puff("♪",1,Math.random()*2-1);
     const took=e.pig_took(PIG),all=e.pig_mood(PIG),m=all&255;again=!!(all>>>9&1);plan=all>>>10&31;left=e.pig_patience(PIG,power==="SKLEP"?64:0);
     if(took===1){V.quiet();V.clip(m0(m)?23:18);D.puff("✦",10);D.cheer()}
@@ -52,7 +52,7 @@ function draw(t){
   if(h+s!==shown){shown=h+s;$("mood").textContent=h;$("say").textContent=s}$("top").classList.toggle("night",sleep&&!lesson);
   if(performance.now()>gaze.till){gaze.x=Math.sin(t/2300)*.35;gaze.y=Math.sin(t/3100)*.15}
   const talk=mood!==2&&(now<talkTill||V.speaking)?.45+.55*Math.abs(Math.sin((now-talkFrom)/7)):0;
-  D.draw({mood:lesson?12:mood,legs,snout,phase,light:light||lesson,sleep:sleep&&!lesson,t:m>>>16,plan,hear:hearing||(lesson&&live)?level:0,huh:(performance.now()-huhAt)/1000,wide:light&&!lesson,gaze,talk,listen:mood===12||lesson,dance});
+  D.draw({mood:lesson?12:mood,legs,snout,phase,light:light||lesson,sleep:sleep&&!lesson,t:m>>>16,plan,hear:hearing||(lesson&&live)?level:0,huh:(performance.now()-huhAt)/1000,wide:light&&!lesson,gaze,talk,strip:lesson?$("lesson").getBoundingClientRect().top-$("stage").getBoundingClientRect().top:0,listen:mood===12||lesson,dance});
   if(!$("adult").hidden&&document.querySelector("details").open)chart(on);
 }
 

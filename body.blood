@@ -2,7 +2,7 @@ namespace pig
 
 /// Sounds. The player starts the named clip at once, cutting off the one before.
 @derive(Copy, Eq, Hash, Show)
-pub enum Clip { None, Hush, Oink, Whine, Snore, Sniff, Sneeze, Purr, Kiss, Slurp, Music, Ouch, WalkMode, DanceMode, Joy, Jump, Flip, Face, Yes, Got, Huh, Yawn, Lullaby, Stir }
+pub enum Clip { None, Hush, Oink, Whine, Snore, Sniff, Sneeze, Purr, Kiss, Slurp, Music, Ouch, WalkMode, DanceMode, Joy, Jump, Flip, Face, Yes, Got, Huh, Yawn, Lullaby, Stir, Glad }
 
 /// The number the sound chip knows a clip by.
 pub fn Clip.code(c: Clip) -> u32 {
@@ -11,6 +11,8 @@ pub fn Clip.code(c: Clip) -> u32 {
         .Purr => 7, .Kiss => 8, .Slurp => 9, .Music => 10, .Ouch => 11, .WalkMode => 12, .DanceMode => 13, .Joy => 14,
         .Jump => 15, .Flip => 16, .Face => 17, .Yes => 18, .Got => 19, .Huh => 20,
         .Yawn => 21, .Lullaby => 22, .Stir => 23,
+        // 24 is a tap on a picture; only the app makes it.
+        .Glad => 25,
     }
 }
 
@@ -58,7 +60,7 @@ priv fn Brain.moves(b: Brain, tempo: Tempo) -> Act {
         .Sneeze => Act { snout: if t >= 40 && t < 55 { 100 } else { 0 }, clip: cue(t == 0, .Sneeze) },
         .Cuddle => Act { clip: cue(t == 0, .Purr) },
         .Kiss => Act { snout: if t < 30 { 80 } else { 0 }, clip: cue(t == 0, .Kiss) },
-        .Eat => Act { snout: wiggle(t, 40, 80), clip: cue(t % 160 == 0, .Slurp) },
+        .Eat => Act { snout: wiggle(t, 40, 80), clip: if b.glad { .Glad } else { cue(t % 160 == 0, .Slurp) } },
         .Beg => {
             let every = b.beg_every(tempo)
             Act { snout: if t % every < 60 { wiggle(t, 20, 60) } else { 0 }, clip: cue(t % every == 0, if every == 600 { .Oink } else { .Whine }) }

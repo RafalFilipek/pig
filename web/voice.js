@@ -57,6 +57,7 @@ window.DendiVoice=function(){
     20:()=>peep(0,.34,[470,440,640],.32,{wave:"sine"}),                        // hm?
     21:()=>peep(.1,1.3,[420,700,640,300],.26,{wave:"sine"}),                    // a yawn
     22:()=>{[[0,392],[.6,523],[1.2,659],[2,587],[2.6,523],[3.2,440],[4,392],[4.8,440],[5.4,392],[6.2,330]].forEach(([t,f],i)=>peep(t,1.1,[f,f],.24*(1-i*.07),{wave:"sine"}));return 0}, // lullaby
+    25:()=>giggle(.02,3),                                                       // a pat while eating
     24:()=>peep(0,.09,[700,1050],.3,{wave:"sine"}),                             // a tap
     23:()=>peep(0,.5,[330,420,360],.2,{wave:"sine"}),                          // hm, who is it?
   };
