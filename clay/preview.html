@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><title>Dendi z plasteliny</title><style>html,body{margin:0;height:100%;background:#fff;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas>
+<script src="out/three.min.js"></script>
+<script type=module>
+import{props}from'./shape.mjs';import{readGlb,clayMaterial,apply}from'./clay.mjs';import*as moves from'./moves.mjs';
+const T=THREE,q=new URLSearchParams(location.search),canvas=document.getElementById('c'),r=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(+q.get('dpr')||Math.min(devicePixelRatio,2));
+r.shadowMap.enabled=true;r.shadowMap.type=T.VSMShadowMap;r.toneMapping=T.NoToneMapping;
+const scene=new T.Scene();scene.background=new T.Color(0xffffff);const cam=new T.PerspectiveCamera(30,1,.1,100);
+{const s=new T.Scene();s.background=new T.Color(.5,.51,.56);const b=(c,k,x,y,z,w,h)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m)};b(0xffffff,3.4,-3,6,4,7,7);b(0xfff0e6,1.6,7,2,3,5,6);b(0xf2ece8,.55,0,-5,0,16,16);scene.environment=new T.PMREMGenerator(r).fromScene(s,.04).texture}
+const sun=new T.DirectionalLight(0xfff6ea,1.5);sun.position.set(-3.2,8,5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=9;sun.shadow.blurSamples=20;sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;Object.assign(sun.shadow.camera,{left:-5,right:5,top:5.5,bottom:-4,near:1,far:20});scene.add(sun);
+const floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShadowMaterial({color:0x4a3a80,opacity:.2}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.5;floor.receiveShadow=true;scene.add(floor);
+const env=clayMaterial(T);for(const l of props()){const g=new T.BufferGeometry(),I=[],c=new T.Color(l.color);g.setAttribute('position',new T.Float32BufferAttribute(l.P.flat(),3));for(const f of l.F)for(let i=2;i<f.length;i++)I.push(f[0],f[i-1],f[i]);g.setIndex(I);g.computeVertexNormals();g.setAttribute('color',new T.Float32BufferAttribute(l.P.flatMap(p=>{const k=l.name==='mound'?1:.75+.25*Math.min(1,(p[1]+1.5)*4);return[c.r*k,c.g*k,c.b*k]}),3));const m=new T.Mesh(g,env);m.castShadow=m.receiveShadow=true;scene.add(m)}
+const glb=readGlb(T,await(await fetch('out/dendi-raw.glb')).arrayBuffer()),skin=clayMaterial(T),pig=new T.SkinnedMesh(glb.geometry,skin);pig.add(glb.bones.find(b=>b.name==='root'));pig.bind(glb.skeleton,new T.Matrix4());pig.updateMorphTargets();pig.frustumCulled=false;pig.castShadow=pig.receiveShadow=true;scene.add(pig);
+window.show=(o={})=>{const P=o.t===undefined?moves.REST:moves[o.move||'flip'](o.t);env.userData.down.value=1/(1+4*P.high);const w=canvas.clientWidth,h=canvas.clientHeight;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const a=(o.angle||0)*Math.PI/180,d=o.dist||12.2,y=o.look??.95;cam.position.set(Math.sin(a)*d,o.eye??2.6,Math.cos(a)*d);cam.lookAt(0,y,0);
+  apply(T,pig,null,P);skin.userData.seed.value=o.seed||0;r.render(scene,cam)};
+show({angle:+q.get('angle')||0});window.ready=true;
+// A tap makes her somersault; the mouse turns her round. ?play repeats it.
+if(q.has('play')||q.has('tap')){let t0=performance.now(),angle=0;const loop=q.has('play');addEventListener('pointermove',e=>angle=(e.clientX/innerWidth-.5)*300);addEventListener('pointerdown',()=>t0=performance.now());
+  setInterval(()=>{const n=Math.floor((performance.now()-t0)/83.3),t=loop?n*8.33%300:n*8.33;show({angle,dist:13.5,look:1.7,t:t<170?t:undefined,seed:t<170?n%3:0})},40)}
+</script>
