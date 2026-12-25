@@ -14,7 +14,7 @@ const BANDS: u64 = 20
 /// Numbers in one fingerprint: relative loudness and 12 cepstral coefficients.
 const MARKS: u64 = 13
 /// The longest word, in fingerprints. Anything longer is talk that is not meant for the pig.
-const LONGEST: u64 = 160
+const LONGEST: u64 = 200
 const SHORTEST: u64 = 24
 /// Fingerprints kept from before the voice got loud, so that a soft beginning is not lost.
 const LEAD: u64 = 8
@@ -29,7 +29,7 @@ pub const EXAMPLES: u64 = 54
 const WAYS: u64 = 18
 
 @repr(C)
-pub struct Voice { pub word: u32, pub who: u32, pub len: u32, pub marks: [f32; 2080] }
+pub struct Voice { pub word: u32, pub who: u32, pub len: u32, pub marks: [f32; 2600] }
 
 /// Starts as all zeros.
 @repr(C)
@@ -58,8 +58,8 @@ pub struct Ear {
     /// The room's own spectrum, and the strongest band of late.
     pub hiss: [f32; 20],
     pub peak: f32,
-    pub above: [f32; 161],
-    pub row: [f32; 161],
+    pub above: [f32; 201],
+    pub row: [f32; 201],
 }
 
 /// What a stretch of sound held.
@@ -280,7 +280,7 @@ priv fn Ear.spread(mut e: Ear, way: u64) -> f32 {
 }
 
 /// Average difference between two words along the best stretching of time.
-priv fn distance(a: Voice, b: Voice, mut above: [f32; 161], mut row: [f32; 161]) -> f32 {
+priv fn distance(a: Voice, b: Voice, mut above: [f32; 201], mut row: [f32; 201]) -> f32 {
     let n = a.len.to_u64()
     let m = b.len.to_u64()
     if n > m * 2 || m > n * 2 { return FAR }

@@ -126,7 +126,7 @@ pub fn Brain.took(b: Brain) -> Word {
 /// Ticks between two pleas: it asks nicely, then complains twice as often.
 pub fn Brain.beg_every(b: Brain, tempo: Tempo) -> u32 { if b.t < tempo.beg / 2 { 600 } else { 300 } }
 
-/// One tick of behaviour. Earlier rules win: safety, collar button, her name, bottle, nose, back, commands, face, time.
+/// One tick of behaviour. Earlier rules win: safety, collar button, her name, a wish, bottle, nose, back, commands, face, time.
 pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
     let gait = b.gait
     let plan = Mood.Idle
@@ -141,17 +141,21 @@ pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
     let heard: Word = if b.listens(tempo) && s.word != b.was.word { b.minds(s.word) } else { .None }
     let met = b.looks(tempo) && s.seen && !b.was.seen
 
-    // Blocked legs matter only while they are blocked, so there is nothing to remember about them.
-    let was = Senses { stall: false, ..s }
+    // Blocked legs matter only while they are blocked, and a wish is made once, so there is nothing to remember about either.
+    let was = Senses { stall: false, wish: Word.None, ..s }
 
     let mood: Option<Mood> = if moving && s.stall { .Some(.Ouch) }
     else if asleep {
-        if pressed || heard is .Wake || (tempo.light_sleep && (fed || touched || neared || patted)) { .Some(.Hello) }
+        if pressed || heard is .Wake || s.wish is .Wake || (tempo.light_sleep && (fed || touched || neared || patted)) { .Some(.Hello) }
         else if heard is .Dendi { .Some(.Stir) }
         else if b.mood is .Stir { b.after(tempo.chirp + tempo.listen, .Asleep) }
         else { .None }
     }
     else if heard is .Dendi && !pressed { .Some(.Listen) }
+    else if !pressed && s.wish.command(b.t) is .Some(m) {
+        plan = m
+        .Some(.Got)
+    }
     else if b.mood is .Ouch { b.after(tempo.gesture, .Idle) }
     else if pressed {
         gait = if b.gait is .Walk { .Dance } else { .Walk }

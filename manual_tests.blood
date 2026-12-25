@@ -220,9 +220,24 @@ test "words: she gives five whole seconds after her own voice, and again after a
     assert more >= 499 && more <= 501
 }
 
+test "pictures: a finger on one needs no name, even while she plays, but wakes nobody except with the sun" {
+    let p = Pig {}
+    let _ = p.tick(Senses { wish: .Flip }, HOME)
+    assert p.brain.mood == .Got && p.brain.took() is .Flip
+    let _ = hold(mut p, NOTHING, 70)
+    assert p.brain.mood == .Flip
+    let _ = p.tick(Senses { wish: .Dance }, HOME)
+    assert hold(mut p, NOTHING, 70).moods == [Mood.Got, Mood.Dance]
+    let q = asleep()
+    let _ = q.tick(Senses { wish: .Dance }, HOME)
+    assert q.brain.mood == .Asleep
+    let _ = q.tick(Senses { wish: .Wake }, HOME)
+    assert q.brain.mood == .Hello
+}
+
 test "the wire: every word has its own number" {
     let words = [Word.None, Word.Dendi, Word.Dance, Word.Come, Word.Jump, Word.Flip, Word.Face, Word.Eat, Word.Wake, Word.Sleep, Word.Unknown]
-    for w in words { assert Senses.from_bits(w.code() << 8).word == w }
+    for w in words { assert Senses.from_bits(w.code() << 8).word == w && Senses.from_bits(w.code() << 12).wish == w }
     assert words[9].code() == 9
 }
 

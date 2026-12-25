@@ -58,13 +58,16 @@ window.Dendi3D=function(canvas,skin){
   const tag=new T.Group();tag.position.set(0,-.36,.98);body.add(tag);
   const gold=new T.Mesh(new T.CylinderGeometry(.17,.17,.07,32),new T.MeshPhysicalMaterial({color:0xffc247,metalness:.7,roughness:.25}));gold.rotation.x=Math.PI/2;gold.castShadow=true;gold.userData.s=16;touch.push(gold);tag.add(gold);
   const led=new T.Mesh(new T.SphereGeometry(.09,20,14),new T.MeshPhysicalMaterial({color:0xffffff,emissive:0xff3366,emissiveIntensity:1,roughness:.2}));led.scale.z=.5;led.position.z=.04;tag.add(led);
-  const bottle=new T.Group();{const pts=[[0,0],[.2,0],[.22,.05],[.22,.5],[.17,.6],[0,.6]].map(p=>new T.Vector2(...p));const b=new T.Mesh(new T.LatheGeometry(pts,28),new T.MeshPhysicalMaterial({color:0xffffff,roughness:.15,clearcoat:1}));const c=new T.Mesh(new T.CylinderGeometry(.2,.2,.12,28),red);c.position.y=.64;const n=new T.Mesh(new T.SphereGeometry(.1,20,14),mat(0xf6c98a,{roughness:.4}));n.position.y=.76;n.scale.y=1.5;bottle.add(b,c,n)}
-  bottle.position.set(.32,-1.12,1.55);bottle.rotation.set(-.55,0,.45);head.add(bottle);
+  // An apple that gets smaller, a tongue, and a glow behind her when she has heard her name.
+  const apple=new T.Group();{const a=new T.Mesh(new T.SphereGeometry(.26,28,20),new T.MeshPhysicalMaterial({color:0xe5383f,roughness:.3,clearcoat:.6})),b=new T.Mesh(new T.CylinderGeometry(.02,.025,.16,8),mat(0x6b3f22)),l=new T.Mesh(new T.SphereGeometry(.1,14,10),mat(0x5fae57));a.scale.y=.92;b.position.y=.28;l.position.set(.1,.32,0);l.scale.set(1,.3,.5);apple.add(a,b,l);apple.position.set(.02,-.74,1.5);head.add(apple)}
+  const tongue=new T.Mesh(new T.SphereGeometry(.13,24,16),new T.MeshStandardMaterial({color:0xff5f7e,roughness:.45}));tongue.scale.set(1,1.9,.4);tongue.position.set(0,-.76,1.02);tongue.rotation.x=.35;head.add(tongue);
+  const cheeks=[-1,1].map(k=>{const m=new T.Mesh(new T.SphereGeometry(.36,28,20),lidMat);m.position.set(k*.72,-.36,.68);head.add(m);return m});
+  const halo=new T.Sprite(new T.SpriteMaterial({map:(()=>{const k=document.createElement("canvas");k.width=k.height=256;const g=k.getContext("2d"),q=g.createRadialGradient(128,128,30,128,128,128);q.addColorStop(0,"#fff6c0");q.addColorStop(.5,"#ffe27acc");q.addColorStop(1,"#ffe27a00");g.fillStyle=q;g.fillRect(0,0,256,256);return new T.CanvasTexture(k)})(),transparent:true,opacity:0,depthWrite:false}));halo.position.set(0,1.9,-2.4);halo.scale.setScalar(8.5);scene.add(halo);
 
   // Little signs that float up.
   const signs=[],pics={};
-  const pic=c=>pics[c]||(pics[c]=(()=>{const k=document.createElement("canvas");k.width=k.height=96;const g=k.getContext("2d");g.font="800 74px 'Baloo 2',sans-serif";g.textAlign="center";g.textBaseline="middle";g.lineWidth=12;g.lineJoin="round";g.strokeStyle="#fff";g.strokeText(c,48,52);g.fillStyle=c==="♥"?"#ff3d6e":c==="z"?"#6a7bff":"#c21f55";g.fillText(c,48,52);return new T.CanvasTexture(k)})());
-  const puff=(c,n=1,x=0,y=2.4,z=2)=>{for(let i=0;i<n;i++){const s=new T.Sprite(new T.SpriteMaterial({map:pic(c),transparent:true,depthTest:false}));s.position.set(x+(Math.random()-.5)*(n>1?1.6:.3),y+Math.random()*.4,z);s.userData={v:.6+Math.random()*.6,t:0,w:Math.random()*6};s.scale.setScalar(.01);scene.add(s);signs.push(s)}};
+  const pic=c=>pics[c]||(pics[c]=(()=>{const k=document.createElement("canvas");k.width=k.height=96;const g=k.getContext("2d");g.font="800 74px 'Baloo 2',sans-serif";g.textAlign="center";g.textBaseline="middle";g.lineWidth=12;g.lineJoin="round";g.strokeStyle="#fff";g.strokeText(c,48,52);g.fillStyle=c==="♥"?"#ff3d6e":c==="z"?"#6a7bff":c==="★"||c==="✦"?"#ffb300":"#c21f55";g.fillText(c,48,52);return new T.CanvasTexture(k)})());
+  const puff=(c,n=1,x=0,y=2.4,z=2,spread=n>1?1.6:.3)=>{if(calm)n=Math.min(n,3);for(let i=0;i<n;i++){const s=new T.Sprite(new T.SpriteMaterial({map:pic(c),transparent:true,depthTest:false}));s.position.set(x+(Math.random()-.5)*spread,y+Math.random()*.4,z);s.userData={v:.6+Math.random()*.6,t:0,w:Math.random()*6};s.scale.setScalar(.01);scene.add(s);signs.push(s)}};
 
   // A white glove that follows the hand in front of the camera.
   const glove=new T.Group(),cloth=new T.MeshPhysicalMaterial({color:0xffffff,roughness:.6,sheen:.6,envMapIntensity:.5}),BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17],[1,5]];
@@ -74,12 +77,14 @@ window.Dendi3D=function(canvas,skin){
   // Three seams mark the back of the hand.
   const seams=[5,9,13].map(i=>{const m=new T.Mesh(new T.CapsuleGeometry(.022,.2,4,8),new T.MeshStandardMaterial({color:0x5a1c30}));glove.add(m);return[m,i]});
   glove.visible=false;scene.add(glove);const palmAt=new T.Vector3(),Y=new T.Vector3(0,1,0);
-  let w=0,h=0,blink=2,dark=0,look={x:0,y:0},sit=0,shut=0,open=0,perk=0,hop=0,last=0,walk=0,lean=0;
+  let w=0,h=0,blink=2,dark=0,look={x:0,y:0},sit=0,shut=0,open=0,perk=0,hop=0,last=0,walk=0,lean=0,air=0,turn=0,glow=0,back=0,wasUp=false;
   const near=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
-  function size(){const c=canvas.clientWidth,d=canvas.clientHeight;if(c===w&&d===h)return;w=c;h=d;r.setSize(w,h,false);cam.aspect=w/h;const far=cam.aspect<1?9+3*(1-cam.aspect):9;cam.position.set(0,2.35,far);cam.lookAt(0,1.72,0);cam.updateProjectionMatrix()}
-  const ray=new T.Raycaster();
+  function size(){const c=canvas.clientWidth,d=canvas.clientHeight;if(c===w&&d===h)return;w=c;h=d;r.setSize(w,h,false);cam.aspect=w/h;const far=cam.aspect<1?9+3*(1-cam.aspect):9;cam.userData.far=far;cam.updateProjectionMatrix()}
+  const ray=new T.Raycaster(),spot=new T.Vector3();
   return{
-    puff,pig,head,scene,cam,touch,cheer(){hop=1;puff("♥",5)},
+    puff,pig,head,scene,cam,touch,
+    // Where her face is on the page, in pixels.
+    where(){head.getWorldPosition(spot).project(cam);return{x:(spot.x+1)/2*canvas.clientWidth,y:(1-spot.y)/2*canvas.clientHeight}},cheer(){hop=1;puff("♥",5)},
     hit(x,y){ray.setFromCamera(new T.Vector2(x,y),cam);const q=ray.intersectObjects(touch,false)[0];return q?{s:q.object.userData.s,at:q.point}:null},
     // `marks`: 21 points in mirrored picture coordinates, or null. Says what the hand is over.
     hand(marks){
@@ -103,28 +108,35 @@ window.Dendi3D=function(canvas,skin){
     },
     draw(s){ // s: mood, legs, snout, phase, light, sleep, bottle, gaze{x,y}, talk 0..1, listen
       size();const t=performance.now()/1000,dt=Math.min(.05,t-last);last=t;const k=calm?.35:1;
-      dark=near(dark,s.sleep?1:0,1.2,dt);sky.material.uniforms.a.value.lerpColors(day.top,night.top,dark);sky.material.uniforms.b.value.lerpColors(day.low,night.low,dark);sky.material.uniforms.n.value=dark;
+      dark=near(dark,s.sleep?1:s.mood===20?Math.min(1,s.t/700):0,1.2,dt);sky.material.uniforms.a.value.lerpColors(day.top,night.top,dark);sky.material.uniforms.b.value.lerpColors(day.low,night.low,dark);sky.material.uniforms.n.value=dark;
       sun.intensity=2.2-1.6*dark;sun.color.setRGB(1-.45*dark,.93-.35*dark,.84+.16*dark);hemi.intensity=.75-.45*dark;r.toneMappingExposure=.9-.15*dark;flesh.envMapIntensity=.4-.2*dark;gloss.envMapIntensity=.35-.2*dark;
       world.rotation.x=-s.phase*.055;clouds.position.x=Math.sin(t*.05)*1.5;
-      const move=s.legs!==0,st=Math.sin(s.phase),amp=near(walk,move?1:0,10,dt);walk=amp;
-      sit=near(sit,s.sleep?1:0,3,dt);
+      const m=s.mood,tau=Math.PI*2,flat=x=>x*x*(3-2*x),bed=m===20?Math.min(1,Math.max(0,(s.t-250)/300)):0,abed=s.sleep?1:bed;
+      // She stands back a little to make room for a somersault.
+      back=near(back,m===15?.8:m===14?.4:0,4,dt);{const slim=Math.max(0,1.25-cam.aspect);cam.position.set(0,2.35+back*.3,cam.userData.far+back*(1.6+slim*6));cam.lookAt(0,1.72+back*.35,0)}
+      const move=s.legs!==0&&m!==14&&m!==15,st=Math.sin(s.phase),amp=near(walk,move?1:0,10,dt);walk=amp;
+      sit=near(sit,abed,3,dt);
       legs.forEach((l,i)=>{const p=(i===0||i===3?1:-1)*st*amp*k;l.rotation.x=p*.55+(i<2?-1.15:1.1)*sit;l.position.y=.75-.42*sit+Math.max(0,p)*.1;l.position.z=(i<2?.42:-.75)+(i<2?.2:-.1)*sit});
-      hop=Math.max(0,hop-dt*1.3);const jump=Math.abs(Math.sin(hop*Math.PI*2))*.35*hop+(s.mood===13?Math.abs(Math.sin(t*9))*.22*k:0);
+      hop=Math.max(0,hop-dt*1.3);{const u=m===14?s.t/70%1:m===15?Math.min(1,Math.max(0,(s.t-15)/110)):0,up=m===14&&s.t<140||m===15?Math.sin(Math.PI*u)*(m===15?1.15:.75)*k:0;air=up>air?up:near(air,up,14,dt);turn=m===15?flat(u)*tau*(calm?0:1):turn>.01?near(turn,tau,8,dt)%6.27:0}
+      const jump=air+Math.abs(Math.sin(hop*Math.PI*2))*.35*hop+(s.mood===13?Math.abs(Math.sin(t*9))*.22*k:0);
       const breath=Math.sin(t*(s.sleep?1.4:2.6))*(s.sleep?.02:.009);
-      pig.position.y=jump;pig.rotation.y=near(pig.rotation.y,s.mood===2?Math.sin(t*4)*.28*k:s.gaze.x*.22-.12,5,dt);pig.rotation.z=s.mood===2?Math.sin(t*6.5)*.06*k:0;
+      pig.rotation.x=turn;pig.position.y=jump+1.5-1.5*Math.cos(turn);pig.position.z=-1.5*Math.sin(turn);pig.rotation.y=near(pig.rotation.y,s.mood===2?Math.sin(t*4)*.28*k:(s.wide?0:s.gaze.x*.22-.12),5,dt);pig.rotation.z=s.mood===2?Math.sin(t*6.5)*.06*k:0;
       body.position.y=1.18-.42*sit+Math.abs(st)*.07*amp*k;body.rotation.z=st*.045*amp*k;trunk.scale.set(1+breath,1+breath*1.4,1+breath);tail.rotation.z=Math.sin(t*(s.mood===13||s.mood===2?16:3))*.35;
-      look.x=near(look.x,s.gaze.x,7,dt);look.y=near(look.y,s.gaze.y,7,dt);lean=near(lean,s.mood===12?.2:0,6,dt);
+      look.x=near(look.x,s.gaze.x,7,dt);look.y=near(look.y,s.gaze.y,7,dt);glow=near(glow,s.wide&&m!==21?1:0,5,dt);halo.material.opacity=glow*.85;
+      // Puzzled: her head to one side, then to the other, as if to say "hm?".
+      const huh=s.huh<1.7&&!s.sleep?Math.sin(Math.min(1,s.huh/.35)*1.57)*(s.huh<1?1:-.7)*(s.huh>1.4?(1.7-s.huh)/.3:1):0;lean=near(lean,huh*.42,9,dt);
       const jerk=s.mood===4?(s.snout?.42:-.22):0;
-      head.rotation.y=near(head.rotation.y,s.sleep?.12:look.x*.42,8,dt);head.rotation.x=near(head.rotation.x,s.sleep?.34:jerk-look.y*.26+(s.mood===7?-.12:0),jerk?26:8,dt);head.rotation.z=near(head.rotation.z,(s.sleep?.16:lean)+(s.mood===2?Math.sin(t*6.5+1)*.13*k:0),7,dt);
+      head.rotation.y=near(head.rotation.y,abed>.6?.12:s.wide?0:look.x*.42,8,dt);head.rotation.x=near(head.rotation.x,abed>.6?.34:m===20?-.2*Math.sin(Math.min(1,s.t/140)*Math.PI):s.wide?-.06:jerk-look.y*.26+(m===7?Math.sin(s.t*.2)*.05:0),jerk?26:8,dt);head.rotation.z=near(head.rotation.z,(abed>.6?.16:lean+(m===16?.16:0))+(s.mood===2?Math.sin(t*6.5+1)*.13*k:0),7,dt);
       head.position.z=.72+(s.mood===6?.18:0);head.position.y=.78-.12*sit+breath*2;
       snout.position.z=1.2+s.snout*.0011*k;snout.position.y=-.2+s.snout*.0007*k;snout.rotation.z=s.snout?Math.sin(t*30)*.05*k:0;
-      perk=near(perk,s.listen||s.mood===13?1:s.sleep?-1:0,8,dt);
-      ears.forEach(e=>{const q=e.userData.k;e.rotation.z=-q*(.62-.34*perk+Math.sin(t*2.2+q)*.03+(move?st*.08*k:0));e.rotation.x=.12-.18*perk;e.rotation.y=q*.3});
-      blink-=dt;if(blink<-.13)blink=1.6+Math.random()*3.5;const close=s.sleep||s.mood===6||s.mood===5||s.mood===4?1:blink<0?1:s.mood===10?.55:0;shut=near(shut,close,blink<0?45:14,dt);
-      eyes.forEach(e=>{e.lid.rotation.x=-1.45+shut*2.95;e.lash.visible=shut>.7;e.glow.visible=shut<.6;e.glint.visible=shut<.6;e.glint.position.set(look.x*.03,look.y*.03,0)});
-      open=near(open,s.mood===7?.35:s.talk,18,dt);mouth.scale.set(.75+open*.4,.05+open*.95,1);mouth.visible=open>.06;
+      perk=near(perk,s.listen||m===13||m===19?1:abed>.5||m===18?-1:Math.min(1,s.hear*1.5),10,dt);
+      ears.forEach(e=>{const q=e.userData.k;e.rotation.z=-q*(.62-.34*perk+Math.sin(t*2.2+q)*.03+(huh&&q>0?.35*Math.abs(huh):0)-(s.wide?Math.max(0,Math.sin(t*3+q))*.12*k:0)+(move?st*.08*k:0));e.rotation.x=.12-.18*perk;e.rotation.y=q*.3});
+      blink-=dt;if(blink<-.13)blink=1.6+Math.random()*3.5;const close=s.sleep||m===6||m===5||m===4?1:m===20?Math.min(1,s.t/500):m===21?.5:m===18?.45:blink<0?1:s.mood===10?.55:0;shut=near(shut,close,blink<0?45:14,dt);
+      eyes.forEach((e,i)=>{const own=m===21?(i?1:.35):m===16&&!i?1:shut;e.lid.rotation.x=-1.45+own*2.95;e.lid.parent.rotation.z=m===18?(i?1:-1)*.45:0;e.lash.visible=own>.7;e.glow.visible=own<.6;e.glint.visible=own<.6;e.glint.position.set(m===17?(i?-.07:.07):look.x*.03,look.y*.03,0)});
+      const yawn=m===20?Math.sin(Math.min(1,s.t/150)*Math.PI):0;open=near(open,m===7?.25+.35*Math.abs(Math.sin(s.t*.17)):m===16?.5:m===17||m===18?0:Math.max(yawn,s.talk,s.wide&&m!==21?.6:0),18,dt);tongue.visible=m===16;cheeks.forEach(c=>{c.visible=m===17;c.scale.setScalar(.6+.4*Math.min(1,s.t/25)+Math.sin(t*5)*.02)});
+      {const left=m===7?Math.max(0,1-s.t/950):0;apple.visible=m===7;apple.scale.setScalar(.35+.65*Math.ceil(left*4)/4);apple.position.z=1.5-.1*Math.abs(Math.sin(s.t*.085))}mouth.scale.set(.75+open*.4,.05+open*.95,1);mouth.visible=open>.06;
       led.material.emissive.setHex(s.light?0x18e07a:s.sleep?0x331122:s.dance?0xff9a2e:0xff3366);led.material.emissiveIntensity=s.light?1.6+Math.sin(t*8):s.sleep?.2:1;
-      bottle.visible=s.bottle;
+      
       for(let i=signs.length;i--;){const q=signs[i],u=q.userData;u.t+=dt;q.position.y+=u.v*dt;q.position.x+=Math.sin(u.t*3+u.w)*dt*.3;q.scale.setScalar(Math.min(1,u.t*6)*.5);q.material.opacity=Math.min(1,(2-u.t)*1.5);if(u.t>2){scene.remove(q);q.material.dispose();signs.splice(i,1)}}
       r.render(scene,cam);
     }

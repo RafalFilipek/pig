@@ -25,12 +25,14 @@ pub struct Senses {
     /// A face in front of the camera.
     pub seen: bool = false,
     pub word: Word = Word.None,
+    /// The same wishes made by a finger, on a picture. A finger is no television: it needs no name first.
+    pub wish: Word = Word.None,
 }
 
 /// The wire format of one reading: bit 0 back, 1 near, 2 touch, 3 mouth, 4 button, 5 stall,
-/// 7 face, 8-11 word. Bit 6 is the TRY-ME position of the belly switch and is not a sense.
+/// 7 face, 8-11 word, 12-15 wish. Bit 6 is the TRY-ME position of the belly switch and is not a sense.
 pub fn Senses.from_bits(w: u32) -> Senses {
-    Senses { back: w & 1 != 0, near: w & 2 != 0, touch: w & 4 != 0, mouth: w & 8 != 0, button: w & 16 != 0, stall: w & 32 != 0, seen: w & 128 != 0, word: Word.from_code(w >> 8 & 15) }
+    Senses { back: w & 1 != 0, near: w & 2 != 0, touch: w & 4 != 0, mouth: w & 8 != 0, button: w & 16 != 0, stall: w & 32 != 0, seen: w & 128 != 0, word: Word.from_code(w >> 8 & 15), wish: Word.from_code(w >> 12 & 15) }
 }
 
 pub fn Word.from_code(c: u32) -> Word {
@@ -76,6 +78,6 @@ pub fn Skin.feed(k: Skin, raw: Senses, looking: bool) -> Skin {
     }
 }
 
-pub fn Skin.senses(k: Skin, word: Word) -> Senses {
-    Senses { back: k.back.on, near: k.near.on, touch: k.touch.on, mouth: k.mouth.on, button: k.button.on, stall: k.stall.on, seen: k.seen.on, word }
+pub fn Skin.senses(k: Skin, word: Word, wish: Word) -> Senses {
+    Senses { back: k.back.on, near: k.near.on, touch: k.touch.on, mouth: k.mouth.on, button: k.button.on, stall: k.stall.on, seen: k.seen.on, word, wish }
 }

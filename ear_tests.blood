@@ -26,11 +26,11 @@ priv fn hum(mut e: Ear, from: [f32; 2], to: [f32; 2], len: u32, gain: f32) -> He
 }
 
 priv fn deaf() -> Ear {
-    let quiet = Voice { word: 0, who: 0, len: 0, marks: [0.0; 2080] }
+    let quiet = Voice { word: 0, who: 0, len: 0, marks: [0.0; 2600] }
     Ear {
         known: [quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone()],
         now: quiet.clone(), last: quiet.clone(), pcm: [0.0; 400], filled: 0, room: 0.0, level: 0.0, frames: 0, loud: 0, quiet: 0, phase: 0, wary: 0, score: 0.0, limit: 0.0,
-        re: [0.0; 512], im: [0.0; 512], mel: [0.0; 20], hiss: [0.0; 20], peak: 0.0, above: [0.0; 161], row: [0.0; 161],
+        re: [0.0; 512], im: [0.0; 512], mel: [0.0; 20], hiss: [0.0; 20], peak: 0.0, above: [0.0; 201], row: [0.0; 201],
     }
 }
 

@@ -36,11 +36,14 @@ priv fn law(name: str) -> verify.FailureId { verify.FailureId.invariant("pig", v
 
 /// Every reading there is.
 priv const READINGS: u32 = 1408
-priv fn reading(i: u32) -> Senses { Senses.from_bits(i & 63 | (i >> 6 & 1) << 7 | (if i >> 7 == 10 { 15 } else { i >> 7 }) << 8) }
+/// Wishes made by a finger, alone or with blocked legs, come after them.
+priv const WISHES: u32 = 16
+priv fn wished(i: u32) -> Senses { Senses { wish: Word.from_code(2 + i / 2), stall: i % 2 == 1 } }
+priv fn reading(i: u32) -> Senses { if i >= READINGS { return wished(i - READINGS) }; Senses.from_bits(i & 63 | (i >> 6 & 1) << 7 | (if i >> 7 == 10 { 15 } else { i >> 7 }) << 8) }
 
 impl verify.Model<Brain, Senses> for AnyChild {
     fn init(_m: Self, mut out: Vec<Brain>) { out.push(Brain {}) }
-    fn actions(_m: Self, _b: Brain, mut out: Vec<Senses>) { for i: u32 in 0..READINGS { out.push(reading(i)) } }
+    fn actions(_m: Self, _b: Brain, mut out: Vec<Senses>) { for i: u32 in 0..READINGS + WISHES { out.push(reading(i)) } }
     fn step(m: Self, b: Brain, s: Senses) -> Option<Brain> { .Some(m.live(b, s)) }
     fn check(m: Self, b: Brain, mut broken: Vec<verify.FailureId>) {
         // Boredom: whatever is held down, forever, the pig goes quiet and lets go of the battery.
@@ -52,6 +55,16 @@ impl verify.Model<Brain, Senses> for AnyChild {
                 q = m.live(q, Senses { stall, ..b.was })
             }
             if !q.act(TINY).power_off { broken.push(law("battery")) }
+        }
+        for i: u32 in 0..WISHES {
+            let s = wished(i)
+            let n = m.live(b, s)
+            // A wish is a plan first, never legs at once; blocked legs come before it, and asleep only waking counts.
+            if n.act(TINY).legs != 0 { broken.push(law("wish")) }
+            let expected = if s.stall && b.mood.on_legs() { n.mood is .Ouch }
+                else if b.mood is .Asleep | .Stir { if s.wish is .Wake { n.mood is .Hello } else { n.mood is .Asleep | .Stir } }
+                else { n.mood is .Got && fits(s.wish, n.plan) }
+            if !expected { broken.push(law("wish")) }
         }
         let deaf = !b.listens(TINY)
         for touches: u32 in 0..128 { let wordless = m.live(b, reading(touches)); for word: u32 in 0..11 {
@@ -109,7 +122,7 @@ priv fn explored(v: Variant) -> verify.Proof<Senses> {
 test "no child can break the laws, whatever it presses" {
     let proof = explored(.Sound)
     assert proof is verify.Proof.Proved { .. }
-    if proof is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } { assert states > 1000 && edges == states * READINGS.to_u64() }
+    if proof is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } { assert states > 1000 && edges == states * (READINGS + WISHES).to_u64() }
 }
 
 test "the laws notice a pig that reacts to stuck sensors" { verify.breaks("stuck", explored(.NoMemory), .{}).assert_caught() }

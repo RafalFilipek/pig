@@ -9,7 +9,7 @@ pub fn Pig.tick(mut p: Pig, raw: Senses, tempo: Tempo) -> Act {
     p.skin = p.skin.feed(raw, p.brain.looks(tempo))
     // While she is busy or asleep, talk is not meant for her.
     let heard = p.brain.mood is .Idle | .Beg | .Listen | .Stir && p.brain.listens(tempo) && raw.word != p.brain.was.word && !(raw.word is .None)
-    p.brain = p.brain.next(p.skin.senses(raw.word), tempo)
+    p.brain = p.brain.next(p.skin.senses(raw.word, raw.wish), tempo)
     let a = p.brain.act(tempo)
     Act { huh: heard && p.brain.took() is .None, ..a }
 }

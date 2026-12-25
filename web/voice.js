@@ -3,8 +3,10 @@
 window.DendiVoice=function(){
   // What she may say at each moment. With several lines she takes turns.
   const LINES={come:["come_1","come_2"],dance:["dance_1","dance_2"],sneeze:["sneeze_1"],kiss:["kiss_1","kiss_2"],eat:["eat_1","eat_2"],beg:["beg_1","beg_2"],ouch:["ouch_1"],joy:["joy_1","joy_2"],
-    name:["name_1","name_2"],huh:["huh_1","huh_2"],first:["first_name"],jump:["jump_1","jump_2"],flip:["flip_1","flip_2"],tongue:["face_tongue"],puff:["face_puff"],grump:["face_grump"],hug:["hug_1"],sleep:["sleep_1"],wake:["wake_1"],
-    say1:["say_dendi"],say2:["say_dance"],say3:["say_come"],say4:["say_jump"],say5:["say_flip"],say6:["say_face"],say7:["say_eat"],star:["learn_star"],word:["learn_word"],all:["learn_all"],quiet:["learn_quiet"]};
+    name:["name_1","name_2"],stop:["name_3"],huh:["huh_1","huh_2"],first:["first_name"],jump:["jump_1","jump_2"],flip:["flip_1","flip_2"],tongue:["face_tongue"],puff:["face_puff"],grump:["face_grump"],hug:["hug_1"],night:["sleep_1","sleep_3"],tired:["sleep_2"],wake:["wake_1","wake_2"],
+    say1:["say_dendi"],say2:["say_dance"],say3:["say_come"],say4:["say_jump"],say5:["say_flip"],say6:["say_face"],say7:["say_eat"],say8:["say_wake"],say9:["say_sleep"],star:["learn_star"],word:["learn_word"],all:["learn_all"],quiet:["learn_quiet"]};
+  // In these she says words that she obeys, so nobody listens to them.
+  const GUARDED=/^(say_|joy_1|first_name)/;let guard=0;
   let ac,out,bus,busy=0,files={},turn={},on=true,talking=null;const ready=new Map();
   const listed=fetch("clips/manifest.json").then(r=>r.ok?r.json():{}).catch(()=>({})).then(m=>{files=m&&typeof m==="object"?m:{}});
   async function load(){
@@ -53,22 +55,32 @@ window.DendiVoice=function(){
     18:()=>{peep(0,.13,[620,860],.42);return peep(.13,.17,[820,1180],.42)},          // yes?
     19:()=>{peep(0,.14,[659,659],.34,{wave:"sine"});return peep(.13,.24,[988,988],.34,{wave:"sine"})},
     20:()=>peep(0,.34,[470,440,640],.32,{wave:"sine"}),                        // hm?
+    21:()=>peep(.1,1.3,[420,700,640,300],.26,{wave:"sine"}),                    // a yawn
+    22:()=>{[[0,392],[.6,523],[1.2,659],[2,587],[2.6,523],[3.2,440],[4,392],[4.8,440],[5.4,392],[6.2,330]].forEach(([t,f],i)=>peep(t,1.1,[f,f],.24*(1-i*.07),{wave:"sine"}));return 0}, // lullaby
+    24:()=>peep(0,.09,[700,1050],.3,{wave:"sine"}),                             // a tap
+    23:()=>peep(0,.5,[330,420,360],.2,{wave:"sine"}),                          // hm, who is it?
   };
   const later=s=>{busy=Math.max(busy,ac.currentTime+s)};
-  function quiet(){if(talking){try{talking.stop()}catch{}talking=null}bus?.disconnect();bus=null;busy=0}
+  let tune=0;
+  function quiet(){tune=0;if(talking){try{talking.stop()}catch{}talking=null}bus?.disconnect();bus=null;busy=0}
   return{
     LINES,open,quiet,ready,
     set on(v){on=v;if(!v&&ac)quiet()},get on(){return on},
     /// True while she makes any sound of her own but music, so that the microphone can wait.
     get speaking(){return!!ac&&(!!talking||ac.currentTime<busy)},
+    get guarded(){return!!ac&&ac.currentTime<guard},
+    /// Any sound of her own, music too.
+    get sounding(){return!!ac&&(!!talking||ac.currentTime<Math.max(busy,tune))},
+    /// Quieter while somebody speaks.
+    duck(yes){if(ac&&out)out.gain.setTargetAtTime(yes?.1:.42,ac.currentTime,yes?.03:.4)},
     get talking(){return!!talking},
-    clip(c){if(!ac||!on||!SOUNDS[c]||(talking&&c!==10))return 0;fresh();const s=SOUNDS[c]();later(s);if(talking)bus.gain.value=.35;return s},
+    clip(c){if(!ac||!on||!SOUNDS[c]||(talking&&c!==10))return 0;fresh();const s=SOUNDS[c]();later(s);tune=ac.currentTime+(c===10?12:c===22?9:0);if(talking)bus.gain.value=.35;return s},
     /// Says one of the recorded lines for a moment. False when there is no recording.
     say(moment,then){
       const have=(LINES[moment]||[]).filter(id=>ready.has(id));if(!ac||!on||!have.length)return false;
       quiet();turn[moment]=((turn[moment]??-1)+1)%have.length;
-      const n=ac.createBufferSource(),g=ac.createGain();g.gain.value=1.6;n.buffer=ready.get(have[turn[moment]]);n.connect(g).connect(out);talking=n;
-      n.onended=()=>{if(talking===n){talking=null;busy=ac.currentTime+.05}then?.()};n.start();return true;
+      const n=ac.createBufferSource(),g=ac.createGain();g.gain.value=1.6;n.buffer=ready.get(have[turn[moment]]);n.connect(g).connect(out);talking=n;const guarded=GUARDED.test(have[turn[moment]]);if(guarded)guard=1/0;
+      n.onended=()=>{if(guarded)guard=ac.currentTime+.45;if(talking===n){talking=null;busy=ac.currentTime+.05}then?.()};n.start();return true;
     },
     SOUNDS,
   };
