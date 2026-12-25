@@ -31,7 +31,7 @@ window.Surprises=function(D){
   const birds=thing(q=>{flock=[0x3fa9f5,0xffc93d,0xff7058].map(c=>{const k=bird(c);q.add(k);return k})});
   let drops,bow,pools=[];
   const rainbow=thing(q=>{drops=new T.InstancedMesh(new T.CapsuleGeometry(.018,.13,3,6),clay(0x69b7f0),70);drops.frustumCulled=false;q.add(drops);bow=new T.Group();[0xf0483e,0xff9a2e,0xffd93d,0x5fc25a,0x3fa9f5,0x8a62e0].forEach((c,i)=>add(bow,new T.TorusGeometry(3.6-i*.2,.105,12,70,Math.PI),mat(c,{transparent:true})));q.add(bow);
-    for(const[x,z,k]of[[-1.15,1.5,.42],[1.2,1.2,.5],[.2,2.3,.3]]){const m=add(q,new T.CylinderGeometry(k,k*1.05,.03,30),mat(0x7cc4f2,{roughness:.25}),x,Math.sqrt(64-x*x-z*z)-7.995,z);pools.push(m)}});
+    for(const[x,z,k]of[[-1.15,1.5,.42],[1.2,1.2,.5],[.2,2.3,.3]]){const m=add(q,new T.CylinderGeometry(k,k*1.05,.03,40),new T.MeshStandardMaterial({color:0x7cc4f2,roughness:.06,envMapIntensity:1.1}),x,Math.sqrt(64-x*x-z*z)-7.985,z);m.rotation.set(z/8,0,-x/8);pools.push(m)}});
   const balloon=thing(q=>{const m=clay(0xf0483e);ball(q,.4,m,0,0,0,1,1.15,1);const k=add(q,new T.ConeGeometry(.07,.1,14),m,0,-.49,0);const c=new T.CatmullRomCurve3([0,1,2,3,4,5].map(i=>new T.Vector3(Math.sin(i*1.7)*.05,-.53-i*.17,0)));add(q,new T.TubeGeometry(c,30,.012,6),clay(0xffffff));look2(q,0,.08,.36,.07,.12)});
   let legsF=[];
   const frog=thing(q=>{const g1=clay(0x43b649),k=new T.Group();q.add(k);k.scale.setScalar(1.15);ball(k,.2,g1,0,.17,0,1.15,.8,1);ball(k,.15,clay(0xd9f2a0),0,.13,.09,1,.75,.8);for(const s of[-1,1]){ball(k,.075,g1,s*.11,.33,.08);ball(k,.055,clay(0xffffff),s*.11,.345,.125);ball(k,.024,clay(0x241019),s*.1,.345,.172);const l=ball(k,.1,g1,s*.21,.08,-.06,.7,.7,1.25);legsF.push(l);ball(k,.05,g1,s*.17,.035,.16,1.2,.5,1.3)}const m=add(k,new T.TorusGeometry(.09,.02,8,20,Math.PI),clay(0xf0607a),0,.2,.165);m.rotation.z=Math.PI});
@@ -65,7 +65,7 @@ window.Surprises=function(D){
     /// `s` comes straight from surprise_tick: what, tapped, leaving, ticks.
     draw(s,dt){
       const k=s&255,tapped=!!(s>>8&1),leaving=!!(s>>9&1),t=(s>>>16)/100,now=performance.now()/1000;
-      if(k!==kind){kind=k;gone=0;burst=false;side=Math.random()<.5?-1:1;for(const q of all)if(q)q.visible=false;if(all[k]){all[k].visible=true;all[k].userData.fresh=true}}
+      if(k!==kind){kind=k;D.wet(0);gone=0;burst=false;side=Math.random()<.5?-1:1;for(const q of all)if(q)q.visible=false;if(all[k]){all[k].visible=true;all[k].userData.fresh=true}}
       const q=all[k];g.visible=!!q;if(!q)return null;
       gone=Math.max(0,gone+(leaving||(tapped&&k!==2)?dt:0));
       if(k===1){
@@ -90,7 +90,7 @@ window.Surprises=function(D){
       }else if(k===9){
         const rain=ease(t/1)*(1-ease((t-6)/1.5)),bowIn=ease((t-6.5)/2.5)*(leaving?Math.max(0,1-gone*1.8):1-ease((t-18)/1.8));
         for(let i=0;i<70;i++){const x=((i*.618)%1)*2-1,y=1.1-(((i*.377)%1)+now*.75)%1*2;spotAt(tmp.position,x*1.05,y,(i%5)*.7-2.2);tmp.scale.setScalar(i/70<rain?1:.0001);tmp.updateMatrix();drops.setMatrixAt(i,tmp.matrix)}drops.instanceMatrix.needsUpdate=true;
-        bow.position.set(0,.4,-5);bow.scale.setScalar(Math.min(1,.55+.35*D.cam.aspect));bow.visible=bowIn>.01;for(const m of bow.children)m.material.opacity=bowIn;
+        bow.position.set(0,-1.5,-16.6);bow.scale.setScalar(1.85*Math.min(1,.55+.35*D.cam.aspect));D.wet(ease((t-1)/4)*(leaving?Math.max(0,1-gone*1.8):1-ease((t-17)/2.5)));bow.visible=bowIn>.01;for(const m of bow.children)m.material.opacity=bowIn;
         const wet=ease((t-1)/4)*(leaving?Math.max(0,1-gone*1.8):1-ease((t-17)/2.5));for(const p of pools)p.scale.set(Math.max(.01,wet),1,Math.max(.01,wet)),p.visible=wet>.02;
         q.position.set(0,0,0);was.set(0,-99,0);return t>7?{x:0,y:.6}:null;
       }else if(k===10){const u=t/14;spotAt(at,side*(.7-.08*Math.sin(t*.9)),-1.25+u*2.7+gone*gone*.9,-1.6);q.rotation.set(0,gone*6,Math.sin(t*1.4)*.1);

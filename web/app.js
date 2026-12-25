@@ -311,6 +311,7 @@ let TREE_BYTES=0;
   const skin=[0,1,2,3,4,5].map(i=>{const n=[56,90,50,50,44,44][i],r=e.shape_skin(i,n,GRID,n**3,SLOTS,n**3,CORNERS,42000*9,TRIS,262144),v=Number(r&0xffffffffn),t=Number(r>>32n);
     const a=new Float32Array(e.memory.buffer,CORNERS,v*9).slice();for(let k=0;k<a.length;k+=9)for(let c=6;c<9;c++)a[k+c]=Math.max(0,a[k+c])**2.2;return[a,new Uint32Array(e.memory.buffer,TRIS,t).slice()]});
   try{D=Dendi3D(view,skin)}catch(x){console.error(x);$("mood").textContent="Brak WebGL";$("say").textContent="Ta przeglądarka nie pokaże Dendi w 3D.";return}
+  {let v="auto";try{v=localStorage.getItem("dendi-gfx")||v}catch{}const set=v=>{D.quality(v);try{localStorage.setItem("dendi-gfx",v)}catch{}};D.quality(v);choose("gfx",[["auto","Grafika: auto"],["full","Ładna"],["light","Lekka"]],v,set)}
   S=Surprises(D);
   if(taught())$("teach").textContent="Lekcje słów";marks();
   if(location.hash==="#test")window.TEST={get look(){return look},get hand(){return hand},V,S,EAR,CHANCE,get event(){return event},said,D,core:e,show,startMic,get level(){return level},get hearing(){return hearing},get word(){return word},get left(){return left},get deaf(){return deaf},get lag(){return lag},get lesson(){return lesson},get state(){return state},get mic(){return!!mic}};

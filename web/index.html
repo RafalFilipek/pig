@@ -81,6 +81,7 @@ details{margin:24px 0 32px}summary{cursor:pointer;font-weight:700;min-height:44p
 <div id="big" class="grid"><button id="teach">Naucz ją słów</button><button id="mic" aria-pressed="false">Mikrofon</button><button id="camera" aria-pressed="false">Kamera</button><button id="palm" aria-pressed="false">Moja ręka</button><button id="sound" aria-pressed="true">Dźwięk</button></div>
 <div id="bar" aria-hidden="true"><div id="meter"></div></div><p id="hint" role="status">Dziecko widzi tylko świnkę i obrazki. Tu są ustawienia.</p>
 <h2>Czujniki</h2><div id="keys" class="grid"></div>
+<div class="row"><div class="set" id="gfx" role="group" aria-label="Grafika"></div></div>
 <div class="row"><div class="set" id="power" role="group" aria-label="Przełącznik na brzuchu"></div><div class="set" id="speed" role="group" aria-label="Tempo czasu"></div></div>
 <details><summary>Dla konstruktora</summary><p id="senses"></p><canvas id="trace" role="img" aria-label="Moc silnika nóżek i noska z ostatnich 8 sekund"></canvas>
 <p><small>Zachowanie, słuch, wzrok i kształt Dendi liczy kod w Blood, w jednym pliku WebAssembly. Strona tylko udaje silniki i głośnik. Dźwięk i obraz nie opuszczają tego urządzenia. Dane wykrywania twarzy: PICO, Nenad Markuš, licencja MIT. Śledzenie dłoni: MediaPipe Hands, licencja Apache 2.0.</small></p></details>
@@ -117,6 +118,7 @@ details{margin:24px 0 32px}summary{cursor:pointer;font-weight:700;min-height:44p
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="core.js"></script>
 <script src="dendi.js"></script>
+<script src="scene.js"></script>
 <script src="dendi3d.js"></script>
 <script src="pics.js"></script>
 <script src="voice.js"></script>
