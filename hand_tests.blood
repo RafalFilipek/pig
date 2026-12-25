@@ -1,0 +1,120 @@
+namespace pig
+
+/// Moves a hand over the fur, `step` further every tick, turning back every 60 ticks.
+priv fn stroke(mut h: Hand, mut p: Pig, ticks: u32, step: f32) {
+    let x: f32 = 0.0
+    for i: u32 in 0..ticks {
+        x += if i / 60 % 2 == 0 { step } else { -step }
+        let _ = p.tick(h.tick(.Some(Look { x, y: 1.0, nose: 2.0, under: .Fur })), HOME)
+    }
+}
+
+priv fn stay(mut h: Hand, mut p: Pig, ticks: u32, nose: f32, under: Under) -> bool {
+    let kissed = false
+    for _ in 0..ticks {
+        let _ = p.tick(h.tick(.Some(Look { x: 0.0, y: 0.0, nose, under })), HOME)
+        if p.brain.mood is .Kiss { kissed = true }
+    }
+    kissed
+}
+
+test "hand: stroking her head starts a walk, a resting or a creeping hand does not" {
+    let p = Pig {}
+    let h = Hand {}
+    stroke(mut h, mut p, 100, 0.03)
+    assert p.brain.mood is .Walk
+    let q = Pig {}
+    let g = Hand {}
+    stroke(mut g, mut q, 600, 0.0)
+    assert q.brain.mood is .Idle
+    stroke(mut g, mut q, 600, 0.004)
+    assert q.brain.mood is .Idle
+}
+
+test "hand: putting a hand on her head and leaving it there is not a stroke" {
+    let p = Pig {}
+    let h = Hand {}
+    for i: u32 in 0..400 {
+        // Glides in from the edge of her head to the middle in 0.2 s, then stays.
+        let x = std.num.min(i, 20).to_f32() * 0.05
+        let _ = p.tick(h.tick(.Some(Look { x, y: 1.0, nose: 2.0, under: .Fur })), HOME)
+        assert p.brain.mood is .Idle
+    }
+}
+
+test "hand: a stroke across her forehead, close to the nose, is a stroke and not a sniff" {
+    let p = Pig {}
+    let h = Hand {}
+    let walked = false
+    for i: u32 in 0..250 {
+        let x = (if i / 60 % 2 == 0 { i % 60 } else { 60 - i % 60 }).to_f32() * 0.025 - 0.75
+        let _ = p.tick(h.tick(.Some(Look { x, y: 0.7, nose: std.f32.sqrt(x * x + 0.49), under: .Fur })), HOME)
+        assert !(p.brain.mood is .Sniff)
+        if p.brain.mood is .Walk { walked = true }
+    }
+    assert walked
+}
+
+test "hand: a stroke that slips off between her ears goes on" {
+    let p = Pig {}
+    let h = Hand {}
+    let walked = false
+    for i: u32 in 0..250 {
+        let x = (if i / 60 % 2 == 0 { i % 60 } else { 60 - i % 60 }).to_f32() * 0.025
+        let under: Under = if i % 40 < 12 { .Nothing } else { .Fur }
+        let _ = p.tick(h.tick(.Some(Look { x, y: 1.0, nose: 2.0, under })), HOME)
+        if p.brain.mood is .Walk { walked = true }
+    }
+    assert walked
+}
+
+test "hand: by the nose she sniffs and sneezes, held on the nose it gets one kiss" {
+    let p = Pig {}
+    let h = Hand {}
+    let _ = stay(mut h, mut p, 20, 0.8, .Fur)
+    assert p.brain.mood is .Sniff
+    let _ = stay(mut h, mut p, 320, 0.8, .Fur)
+    assert p.brain.mood is .Sneeze
+    let q = Pig {}
+    let g = Hand {}
+    assert stay(mut g, mut q, 230, 0.2, .Nose)
+    let _ = stay(mut g, mut q, 200, 0.2, .Nose)
+    assert !stay(mut g, mut q, 600, 0.2, .Nose)
+}
+
+test "hand: trembling at the edge of the nose does not flicker" {
+    let h = Hand {}
+    let changes: u32 = 0
+    let was = false
+    for i: u32 in 0..400 {
+        let s = h.tick(.Some(Look { x: 0.0, y: 0.0, nose: if i % 2 == 0 { 0.45 } else { 0.7 }, under: .Nose }))
+        if s.touch != was { changes += 1 }
+        was = s.touch
+    }
+    assert changes == 1
+}
+
+test "hand: passing over the collar is nothing, staying presses it, going away lets go of everything" {
+    let h = Hand {}
+    for i: u32 in 0..24 { assert !h.tick(.Some(Look { x: 0.0, y: 0.0, nose: 2.0, under: .Collar })).button }
+    assert h.tick(.Some(Look { x: 0.0, y: 0.0, nose: 2.0, under: .Collar })).button
+    assert h.tick(.None) == Senses {}
+}
+
+test "hand: any movement at all gives sensible touches" {
+    verify.property(.{ name: "hand", trials: 300 }) { mut tape =>
+        let h = Hand {}
+        let ok = true
+        for _ in 0..400 {
+            let what = [Under.Nothing, Under.Fur, Under.Nose, Under.Collar][tape.pick(4)]
+            let l = Look { x: tape.pick(300).to_f32() / 100.0, y: tape.pick(300).to_f32() / 100.0, nose: tape.pick(300).to_f32() / 100.0, under: what }
+            let there = tape.pick(9) != 0
+            let s = h.tick(if there { .Some(l) } else { .None })
+            if s.touch && !s.near { ok = false }
+            if !there && s != (Senses {}) { ok = false }
+            if s.button && !(what is .Collar) { ok = false }
+            if s.stall || s.mouth || s.seen || !(s.word is .None) || !(s.wish is .None) { ok = false }
+        }
+        ok
+    }
+}

@@ -1,0 +1,88 @@
+namespace pig
+
+// A hand near Dendi, seen by a camera or moved with a mouse. Whoever sees it says every 10 ms where it is
+// and what it covers; this turns that into the touches that her sensors would feel. Lengths are in units
+// of the simulator, where her head is about 2 wide.
+
+/// What the hand covers.
+@derive(Copy, Eq, Show)
+pub enum Under { Nothing, Fur, Nose, Collar }
+
+/// One look at the hand. `nose` is the distance from the middle of the palm to the nose.
+@derive(Copy)
+pub struct Look { pub x: f32, pub y: f32, pub nose: f32, pub under: Under }
+
+/// All zeros is no hand.
+@repr(C) @derive(Copy)
+pub struct Hand {
+    pub seen: bool = false,
+    pub x: f32 = 0.0,
+    pub y: f32 = 0.0,
+    /// How far it has lately moved over the fur.
+    pub stroke: f32 = 0.0,
+    /// The way of about the last 10 ticks.
+    pub pace: f32 = 0.0,
+    pub on_fur: bool = false,
+    /// Ticks since it was last on the fur.
+    pub off: u32 = 0,
+    /// Ticks a stroke is still felt, and ticks over the collar.
+    pub felt: u32 = 0,
+    pub over: u32 = 0,
+    pub on_nose: bool = false,
+    pub by_nose: bool = false,
+}
+
+/// This much stroking is a pat; resting a hand is not.
+priv const PAT: f32 = 0.9
+/// What is left of a stroke after 10 ms. A slow hand never gets to a pat.
+priv const FADES: f32 = 0.985
+/// Slipping off for less than this, as between her ears, does not end a stroke.
+priv const GAP: u32 = 30
+/// Putting a hand on her is not a stroke yet: this much of the way does not count.
+priv const ARRIVES: f32 = 0.9
+/// A pat lasts this long, well over what the skin needs to feel it.
+priv const FELT: u32 = 20
+/// The collar button wants a hand that stays, so that passing over it does nothing.
+priv const PRESSED: u32 = 25
+/// Coming to the nose and leaving it. Leaving takes more, so that it does not flicker.
+priv const TOUCHES: f32 = 0.5
+priv const LETS_GO: f32 = 1.0
+/// A hand this quick is on its way somewhere.
+priv const BUSY: f32 = 0.08
+priv const COMES: f32 = 0.95
+priv const LEAVES_NOSE: f32 = 1.25
+
+/// 10 ms with a hand at `look`, or without one.
+pub fn Hand.tick(mut h: Hand, look: Option<Look>) -> Senses {
+    let .Some(l) = look else {
+        h = Hand {}
+        return Senses {}
+    }
+    h.on_nose = l.nose < (if h.on_nose { LETS_GO } else { TOUCHES })
+    let dx = l.x - h.x
+    let dy = l.y - h.y
+    let way: f32 = if h.seen { std.f32.sqrt(dx * dx + dy * dy) } else { 0.0 }
+    h.pace = h.pace * 0.9 + way
+    // Her forehead is close to her nose, so a hand that strokes there is not there to be sniffed.
+    h.by_nose = h.on_nose || h.pace < BUSY && l.nose < (if h.by_nose { LEAVES_NOSE } else { COMES })
+    let fur = l.under is .Fur && !h.on_nose
+    h.off = if fur { 0 } else { std.num.min(h.off + 1, GAP) }
+    if h.on_nose || h.off >= GAP { h.on_fur = false; h.stroke = 0.0 }
+    else if fur && !h.on_fur { h.on_fur = true; h.stroke = -ARRIVES }
+    else if h.on_fur { h.stroke = h.stroke * FADES + (if fur { way } else { 0.0 }) }
+    h.over = if l.under is .Collar { std.num.min(h.over + 1, PRESSED) } else { 0 }
+    h.felt = if h.felt > 0 { h.felt - 1 } else { 0 }
+    if h.stroke > PAT { h.stroke = 0.0; h.felt = FELT }
+    h.x = l.x
+    h.y = l.y
+    h.seen = true
+    Senses { back: h.felt > 0, near: h.by_nose, touch: h.on_nose, button: h.over >= PRESSED }
+}
+
+/// For the page. `under`: 0 nothing, 1 fur, 2 nose, 3 collar, 4 no hand at all. Result: the sensor bits.
+@export("hand_tick")
+pub fn hand_tick(mut h: Hand, x: f32, y: f32, nose: f32, under: u32) -> u32 {
+    let what: Under = match under { 1 => .Fur, 2 => .Nose, 3 => .Collar, _ => .Nothing }
+    let s = h.tick(if under >= 4 { .None } else { .Some(Look { x, y, nose, under: what }) })
+    bit(s.back, 0) | bit(s.near, 1) | bit(s.touch, 2) | bit(s.button, 4)
+}

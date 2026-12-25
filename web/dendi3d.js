@@ -76,7 +76,7 @@ window.Dendi3D=function(canvas,skin){
   const cuff=new T.Mesh(new T.TorusGeometry(.2,.075,12,28),red);glove.add(cuff);
   // Three seams mark the back of the hand.
   const seams=[5,9,13].map(i=>{const m=new T.Mesh(new T.CapsuleGeometry(.022,.2,4,8),new T.MeshStandardMaterial({color:0x5a1c30}));glove.add(m);return[m,i]});
-  glove.visible=false;scene.add(glove);const palmAt=new T.Vector3(),Y=new T.Vector3(0,1,0);
+  glove.visible=false;scene.add(glove);let palmWhen=0;const palmAt=new T.Vector3(),Y=new T.Vector3(0,1,0);
   let w=0,h=0,blink=2,dark=0,look={x:0,y:0},sit=0,shut=0,open=0,perk=0,hop=0,last=0,walk=0,lean=0,fond=0,jolt=0,slide=0,strip=0,air=0,turn=0,glow=0,back=0,wasUp=false;
   const near=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
   function size(){const c=canvas.clientWidth,d=canvas.clientHeight;if(c===w&&d===h)return;w=c;h=d;r.setSize(w,h,false);cam.aspect=w/h;const far=cam.aspect<1?9+3*(1-cam.aspect):9;cam.userData.far=far;cam.updateProjectionMatrix()}
@@ -100,7 +100,7 @@ window.Dendi3D=function(canvas,skin){
       const nx=T.MathUtils.clamp((cx*2-1)*1.45,-1.1,1.1),ny=T.MathUtils.clamp((1-cy*2)*1.45,-1.1,1.1);
       ray.setFromCamera(new T.Vector2(nx,ny),cam);const q=ray.intersectObjects(touch,false)[0];
       const z=q?q.point.z+.42:1.4,k=(z-ray.ray.origin.z)/ray.ray.direction.z,to=ray.ray.origin.clone().addScaledVector(ray.ray.direction,k);
-      if(!glove.visible)palmAt.copy(to);else palmAt.lerp(to,.5);glove.visible=true;
+      const at=performance.now();if(!glove.visible)palmAt.copy(to);else palmAt.lerp(to,1-Math.exp((palmWhen-at)/24));palmWhen=at;glove.visible=true;
       const span=Math.hypot((marks[9].x-marks[0].x)*marks.aspect,marks[9].y-marks[0].y,(marks[9].z-marks[0].z)*marks.aspect)||.1,size=.62/span;
       knots.forEach((m,i)=>m.position.set(palmAt.x+(marks[i].x-cx)*marks.aspect*size,palmAt.y-(marks[i].y-cy)*size,0));
       // Through the glass, not in a mirror: what is closer to the camera is closer to Dendi.

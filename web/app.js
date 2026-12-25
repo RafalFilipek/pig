@@ -5,7 +5,7 @@ const KEYS=[[1,"Pogłaszcz"],[2,"Ręka przy nosku"],[6,"Dotknij noska"],[16,"Prz
 const MOODS=[["Dendi","Pogłaszcz ją albo dotknij noska."],["Idzie!","Głaskanie zaczyna spacer."],["Tańczy!","W przód, w tył, w rytmie."],["Wącha","Trzymaj rękę dalej, zaraz kichnie."],["A psik!","Na zdrowie!"],["Przytula się","Nie puszczaj noska."],["Buziak!","Należał się."],["Je","Mniam, mniam."],["Nudzi się","Zostawiona sama w końcu zaśnie."],["Śpi","Obudzi ją „wstawaj” albo przycisk na obroży."],["Au!","Nóżki stanęły w 30 ms."],["Zmiana!","Głaskanie zaczyna teraz"],["Słucha Cię","Powiedz, co ma zrobić."],["Cieszy się!","Miło Cię widzieć."],["Hopsa!","Skacze wysoko."],["Salto!","Fikołek w powietrzu."],["Ble!","Jedna z trzech min."],["Balonik!","Jedna z trzech min."],["Foch!","Jedna z trzech min."],["Już wie!","Zaraz to zrobi."],["Pora spać","Ciii…"],["Kto tam?","Powiedz „wstawaj”."]];
 const SIGN={2:"♪",3:"?",4:"z",5:"~",6:"✦",7:"♥",8:"♥",10:"♪",11:"!",14:"♥",18:"✦"},VOICE={2:.4,3:.9,4:1,6:.75,11:.5,14:.7};
 // Where things live in the core's memory; the pig's own page comes first.
-const PIG=65280,CHANCE=65472,EAR=65536,SOUND=0xa8000,OWN=0xa8800,TREES=0xaa000,GREY=0xe8000,SPOTS=0xf0000,GRID=0x100000,SLOTS=0x400000,CORNERS=0x700000,TRIS=0x880000,END=0x9a0000,VOICE1=10412,OLD1=6252,KNOWN=54*VOICE1,KEY="dendi-ear-3",OLD="dendi-ear-2";
+const PIG=65280,CHANCE=65472,HAND=65408,EAR=65536,SOUND=0xa8000,OWN=0xa8800,TREES=0xaa000,GREY=0xe8000,SPOTS=0xf0000,GRID=0x100000,SLOTS=0x400000,CORNERS=0x700000,TRIS=0x880000,END=0x9a0000,VOICE1=10412,OLD1=6252,KNOWN=54*VOICE1,KEY="dendi-ear-3",OLD="dendi-ear-2";
 let deaf=true,e,D,ac,down=new Map(),power="ON",speed=1,held=0,least=0,legs=0,snout=0,phase=0,now=0,off=false,mood=0,sound=true,face=0,camFace=0,hand=0,ears=false,eyes=false,light=false,heard="",heardAt=0,left=0,level=0,again=false,plan=0,hearing=false,huhAt=-9e9,firstAt=-9e9,sleepy=false,lesson=false,talkTill=0,talkFrom=0;
 const said=[],trace=[],gaze={x:0,y:0,till:0};
 
@@ -19,11 +19,12 @@ function tick(){
   if(lesson){legs=snout=0;chance();return} // Quiet in class: she would hear herself.
   now++;
   if(power==="OFF"){legs=snout=0}
-    const on=power!=="OFF";
+  const on=power!=="OFF";
   if(timed&&now>=timed){timed=0;release("play")}
   const wish=wished;wished=0; // A finger on a picture; the core lets it through without her name.
   const word=said.length&&now%5===0?said.shift():0;
   if(on){
+    hand=e.hand_tick(HAND,look?.x??0,look?.y??0,look?.nose??9,look?look.under:4);
     const a=e.pig_tick(PIG,held|hand|face|camFace|word<<8|wish<<12|(power==="SKLEP"?64:0));
     legs=a<<24>>24;snout=a>>>8&255;const c=a>>>16&255;
     if(c>1){V.clip(c);if(c===25)D.nuzzle();if(SIGN[c])D.puff(SIGN[c],c===8||c===14?6:1,c===4?.9:c===6?0:.8,c===6?1.6:2.5);talkFrom=now;talkTill=now+(VOICE[c]||0)*100}else if(c===1&&!V.talking)V.quiet()
@@ -74,6 +75,7 @@ function draw(t){
   if(h+s!==shown){shown=h+s;$("mood").textContent=h;$("say").textContent=s}$("top").classList.toggle("night",sleep&&!lesson);
   if(performance.now()>gaze.till){gaze.x=Math.sin(t/2300)*.35;gaze.y=Math.sin(t/3100)*.15}
   const talk=mood!==2&&(now<talkTill||V.speaking)?.45+.55*Math.abs(Math.sin((now-talkFrom)/7)):0;
+  mouseHand();
   const seen=S.draw(event,Math.min(.05,(t-drawn)/1000));drawn=t;if(seen&&(surprise<4)&&!sleep)Object.assign(gaze,{x:seen.x,y:seen.y,till:performance.now()+120});music();
   D.draw({mood:lesson?12:mood,legs,snout,phase,light:light||lesson,sleep:sleep&&!lesson,t:m>>>16,plan,hear:hearing||(lesson&&live)?level:0,huh:(performance.now()-huhAt)/1000,wide:light&&!lesson,gaze,talk,strip:lesson?$("lesson").getBoundingClientRect().top-$("stage").getBoundingClientRect().top:0,listen:mood===12||lesson,dance});
   if(!$("adult").hidden&&document.querySelector("details").open)chart(on);
@@ -245,20 +247,27 @@ $("camera").onclick=async()=>{if(film){stopFilm();hint("Kamera wyłączona.")}el
 
 // The hand. MediaPipe finds its joints in the picture; the glove then touches Dendi for real:
 // it presses the same sensors as a finger on the screen.
-let tracker,handOn=false,stroke=0,over=0,before=null,nap=0,onNose=false;
-const dropHand=()=>{hand=0;stroke=over=0;onNose=false;before=null;D?.hand(null)};
+let tracker,handOn=false,look=null;
+const dropHand=()=>{look=null;D?.hand(null)},UNDER={1:1,6:2,16:3};
+// Where the hand is and what it covers. hand.blood makes touches of it, the same for a camera and a mouse.
+function place(marks){const q=D.hand(marks);look={x:q.at.x,y:q.at.y,nose:q.nose,under:UNDER[q.s]||0};Object.assign(gaze,{x:q.x*.9,y:q.y*.8,till:performance.now()+400})}
 function felt(r){
   const m=r.multiHandLandmarks?.[0];if(!handOn||!m){dropHand();return}
   const v=$("cam"),p=m.map(q=>({x:1-q.x,y:q.y,z:q.z}));p.aspect=v.videoWidth/v.videoHeight;p.right=r.multiHandedness?.[0]?.label==="Left"; // The names assume a mirrored picture; ours is not.
-  const q=D.hand(p),t=performance.now();
-  if(before)stroke=q.s===1&&!onNose?stroke*.94+Math.hypot(q.at.x-before.x,q.at.y-before.y):0;before={x:q.at.x,y:q.at.y};
-  over=q.s===16?over+1:0;
-  // On the nose, or close to it; letting go takes more distance than coming, so that it does not flicker.
-  onNose=q.nose<(onNose?1:.5);let s=onNose?6:q.nose<(hand&2?1.25:.95)?2:0;
-  if(stroke>.9){nap=t+200;stroke=0}if(t<nap)s|=1; // Resting a hand is not stroking.
-  if(over>8)s|=16;
-  hand=s;Object.assign(gaze,{x:q.x*.9,y:q.y*.8,till:t+400});
+  place(p);
 }
+// Without a camera the glove goes with the mouse: an open right hand seen from its back, its palm to Dendi.
+const OPEN=[[0,1],[-.33,.78],[-.6,.5],[-.78,.25],[-.93,.02],[-.32,.02],[-.4,-.42],[-.44,-.7],[-.47,-.95],[0,-.05],[0,-.55],[0,-.86],[0,-1.12],[.27,.02],[.34,-.42],[.38,-.7],[.41,-.94],[.5,.17],[.64,-.13],[.71,-.34],[.77,-.54]];
+let mouse=null,mouseTill=0;
+function mouseHand(){
+  view.style.cursor=mouse&&!handOn&&!lesson?"none":"";
+  if(!mouse||handOn)return;
+  if(lesson||performance.now()>mouseTill){mouse=null;dropHand();return}
+  const P=[0,5,9,13,17],cx=P.reduce((a,i)=>a+OPEN[i][0],0)/5,cy=P.reduce((a,i)=>a+OPEN[i][1],0)/5,k=.1,X=(mouse[0]/1.45+1)/2,Y=(1-mouse[1]/1.45)/2;
+  const p=OPEN.map(([x,y],i)=>({x:X+(x-cx)*k,y:Y+(y-cy)*k,z:i&&i%4===0?-.03:0}));p.aspect=1;p.right=true;place(p);
+}
+view.addEventListener("pointermove",v=>{if(v.pointerType!=="mouse"||handOn)return;mouse=spot(v);mouseTill=performance.now()+8000});
+view.addEventListener("pointerleave",v=>{if(v.pointerType==="mouse"&&mouse){mouse=null;if(!handOn)dropHand()}});
 async function follow(){if(!handOn)return;const v=$("cam");try{if(v.videoWidth&&!document.hidden)await tracker.send({image:v})}catch{handOn=false;dropHand();$("palm").setAttribute("aria-pressed","false");hint("Śledzenie ręki przestało działać. Włącz je jeszcze raz.");return}setTimeout(follow,15)}
 $("palm").onclick=async()=>{
   if(handOn){handOn=false;dropHand();$("palm").setAttribute("aria-pressed","false");hint("Ręka schowana.");return}
@@ -302,7 +311,7 @@ let TREE_BYTES=0;
   try{D=Dendi3D(view,skin)}catch{$("mood").textContent="Brak WebGL";$("say").textContent="Ta przeglądarka nie pokaże Dendi w 3D.";return}
   S=Surprises(D);
   if(taught())$("teach").textContent="Lekcje słów";marks();
-  if(location.hash==="#test")window.TEST={V,S,EAR,CHANCE,get event(){return event},said,D,core:e,show,startMic,get level(){return level},get hearing(){return hearing},get word(){return word},get left(){return left},get deaf(){return deaf},get lag(){return lag},get lesson(){return lesson},get state(){return state},get mic(){return!!mic}};
+  if(location.hash==="#test")window.TEST={get look(){return look},get hand(){return hand},V,S,EAR,CHANCE,get event(){return event},said,D,core:e,show,startMic,get level(){return level},get hearing(){return hearing},get word(){return word},get left(){return left},get deaf(){return deaf},get lag(){return lag},get lesson(){return lesson},get state(){return state},get mic(){return!!mic}};
   requestAnimationFrame(t=>{last=t;frame(t)});
 })();
 }
