@@ -90,7 +90,7 @@ window.Surprises=function(D){
       }else if(k===9){
         const rain=ease(t/1)*(1-ease((t-6)/1.5)),bowIn=ease((t-6.5)/2.5)*(leaving?Math.max(0,1-gone*1.8):1-ease((t-18)/1.8));
         for(let i=0;i<70;i++){const x=((i*.618)%1)*2-1,y=1.1-(((i*.377)%1)+now*.75)%1*2;spotAt(tmp.position,x*1.05,y,(i%5)*.7-2.2);tmp.scale.setScalar(i/70<rain?1:.0001);tmp.updateMatrix();drops.setMatrixAt(i,tmp.matrix)}drops.instanceMatrix.needsUpdate=true;
-        bow.position.set(0,-1.5,-16.6);bow.scale.setScalar(1.85*Math.min(1,.55+.35*D.cam.aspect));D.wet(ease((t-1)/4)*(leaving?Math.max(0,1-gone*1.8):1-ease((t-17)/2.5)));bow.visible=bowIn>.01;for(const m of bow.children)m.material.opacity=bowIn;
+        bow.position.set(0,-.5,-36);bow.scale.setScalar(3.1*Math.min(1,.55+.35*D.cam.aspect));D.wet(ease((t-1)/4)*(leaving?Math.max(0,1-gone*1.8):1-ease((t-17)/2.5)));bow.visible=bowIn>.01;for(const m of bow.children)m.material.opacity=bowIn;
         const wet=ease((t-1)/4)*(leaving?Math.max(0,1-gone*1.8):1-ease((t-17)/2.5));for(const p of pools)p.scale.set(Math.max(.01,wet),1,Math.max(.01,wet)),p.visible=wet>.02;
         q.position.set(0,0,0);was.set(0,-99,0);return t>7?{x:0,y:.6}:null;
       }else if(k===10){const u=t/14;spotAt(at,side*(.7-.08*Math.sin(t*.9)),-1.25+u*2.7+gone*gone*.9,-1.6);q.rotation.set(0,gone*6,Math.sin(t*1.4)*.1);
