@@ -4,8 +4,8 @@
 #include <stdint.h>
 
 // Bit 0 back, 1 near nose, 2 on nose, 3 bottle, 4 collar button, 5 leg motor stalled, 6 TRY-ME,
-// 7 face in view, 8-10 word (1 Dendi, 2 dance, 3 come, 4 jump, 5 somersault,
-// 6 funny face, 7 eat). A word is reported once, for one tick.
+// 7 face in view, 8-11 word (1 Dendi, 2 dance, 3 come, 4 jump, 5 somersault,
+// 6 funny face, 7 eat, 8 a word it does not know). A word is reported once, for one tick.
 // Recognizers run on their own core or task; this only collects their latest answer.
 uint32_t hal_read(void);
 void hal_legs(int8_t percent);      // H-bridge; negative is backwards, 0 must brake at once

@@ -2,7 +2,7 @@ namespace pig
 
 /// What the pig is doing. Exactly one thing at a time.
 @repr(C, u32) @derive(Copy, Eq, Hash, Show)
-pub enum Mood { Idle, Walk, Dance, Sniff, Sneeze, Cuddle, Kiss, Eat, Beg, Asleep, Ouch, Hello, Listen, Joy, Jump, Flip, Tongue, Puff, Grump }
+pub enum Mood { Idle, Walk, Dance, Sniff, Sneeze, Cuddle, Kiss, Eat, Beg, Asleep, Ouch, Hello, Listen, Joy, Jump, Flip, Tongue, Puff, Grump, Got }
 
 /// What a pat on the back starts. The collar button switches it.
 @repr(C, u32) @derive(Copy, Eq, Hash, Show)
@@ -22,6 +22,10 @@ pub struct Tempo {
     pub face: u32,
     /// After hearing her name the pig waits this long for a command.
     pub listen: u32,
+    /// Her short answer to the name. She does not listen over it.
+    pub chirp: u32,
+    /// Between understanding a command and doing it.
+    pub got: u32,
     /// The camera stays on this long after every game.
     pub look: u32,
     /// Length of the pig's own voice when it begs; it does not listen over itself.
@@ -36,8 +40,8 @@ pub struct Tempo {
     pub light_sleep: bool,
 }
 
-pub const HOME: Tempo = Tempo { walk: 800, dance: 1200, sneeze: 300, kiss: 200, eat: 1000, jump: 160, flip: 170, face: 250, listen: 500, look: 500, voice: 100, gesture: 120, alone: 2000, beg: 2400, snore: 6000, light_sleep: false }
-pub const SHOP: Tempo = Tempo { walk: 300, dance: 400, sneeze: 150, kiss: 100, eat: 300, jump: 160, flip: 170, face: 200, listen: 300, look: 100, voice: 100, gesture: 120, alone: 100, beg: 1, snore: 1, light_sleep: true }
+pub const HOME: Tempo = Tempo { walk: 800, dance: 1200, sneeze: 300, kiss: 200, eat: 1000, jump: 160, flip: 170, face: 250, listen: 540, chirp: 40, got: 60, look: 500, voice: 100, gesture: 120, alone: 2000, beg: 2400, snore: 6000, light_sleep: false }
+pub const SHOP: Tempo = Tempo { walk: 300, dance: 400, sneeze: 150, kiss: 100, eat: 300, jump: 160, flip: 170, face: 200, listen: 340, chirp: 40, got: 60, look: 100, voice: 100, gesture: 120, alone: 100, beg: 1, snore: 1, light_sleep: true }
 
 @repr(C) @derive(Copy, Eq, Hash, Show)
 pub struct Brain {
@@ -45,6 +49,10 @@ pub struct Brain {
     /// Ticks spent in this mood.
     pub t: u32 = 0,
     pub gait: Gait = Gait.Walk,
+    /// In `Got`: what she is about to do.
+    pub plan: Mood = Mood.Idle,
+    /// In `Listen`: she has already asked once to hear the command again.
+    pub again: bool = false,
     /// The previous senses. The pig reacts to a touch beginning, never to one that lasts,
     /// so a jammed sensor cannot keep it busy.
     pub was: Senses = Senses {},
@@ -54,7 +62,8 @@ pub struct Brain {
 /// drown the words. Words heard at other times are ignored, whatever the hardware does.
 pub fn Brain.listens(b: Brain, tempo: Tempo) -> bool {
     match b.mood {
-        .Idle | .Listen => true,
+        .Idle => true,
+        .Listen => b.t >= tempo.chirp,
         .Beg => b.t % b.beg_every(tempo) >= tempo.voice,
         _ => false,
     }
@@ -74,7 +83,20 @@ priv fn Word.command(w: Word, waited: u32) -> Option<Mood> {
     match w {
         .Dance => .Some(.Dance), .Come => .Some(.Walk), .Jump => .Some(.Jump), .Flip => .Some(.Flip), .Eat => .Some(.Eat),
         .Face => .Some(if waited % 3 == 0 { .Tongue } else if waited % 3 == 1 { .Puff } else { .Grump }),
-        .None | .Dendi => .None,
+        .None | .Dendi | .Unknown => .None,
+    }
+}
+
+/// The word that has just been understood, for one tick: her name, or the command she will follow.
+pub fn Brain.took(b: Brain) -> Word {
+    if b.t != 0 { return .None }
+    match b.mood {
+        .Listen => if b.again { .None } else { .Dendi },
+        .Got => match b.plan {
+            .Dance => .Dance, .Walk => .Come, .Jump => .Jump, .Flip => .Flip, .Eat => .Eat, .Tongue | .Puff | .Grump => .Face,
+            .Idle | .Sniff | .Sneeze | .Cuddle | .Kiss | .Beg | .Asleep | .Ouch | .Hello | .Listen | .Joy | .Got => .None,
+        },
+        _ => .None,
     }
 }
 
@@ -84,6 +106,8 @@ pub fn Brain.beg_every(b: Brain, tempo: Tempo) -> u32 { if b.t < tempo.beg / 2 {
 /// One tick of behaviour. Earlier rules win: safety, collar button, bottle, nose, back, words, face, time.
 pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
     let gait = b.gait
+    let plan = Mood.Idle
+    let again = false
     let moving = b.mood.on_legs()
     let asleep = b.mood is .Asleep
     let pressed = s.button && !b.was.button
@@ -110,7 +134,16 @@ pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
         if free && neared { .Some(.Sniff) }
         else if patted && !moving && !(b.mood is .Eat) { .Some(if gait is .Walk { .Walk } else { .Dance }) }
         // A command counts only after the name, so a chat or a television cannot start the legs.
-        else if b.mood is .Listen && heard.command(b.t) is .Some(m) { .Some(m) }
+        else if b.mood is .Listen && heard.command(b.t) is .Some(m) {
+            plan = m
+            .Some(.Got)
+        }
+        // A command she did not make out: she asks once, and the time starts again. Only once, so that
+        // a television cannot keep her listening.
+        else if b.mood is .Listen && heard is .Unknown && !b.again {
+            again = true
+            .Some(.Listen)
+        }
         else if free && !(b.mood is .Listen) && heard is .Dendi { .Some(.Listen) }
         else if free && !(b.mood is .Listen) && met { .Some(.Joy) }
         else {
@@ -124,6 +157,7 @@ pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
                 .Cuddle => if !s.touch { .Some(.Idle) } else { b.after(tempo.kiss, .Kiss) },
                 // A meal from the bottle ends with the bottle; one she was called to, by itself.
                 .Eat => if b.was.mouth && !s.mouth { .Some(.Idle) } else { b.after(tempo.eat, .Idle) },
+                .Got => b.after(tempo.got, b.plan),
                 .Jump => b.after(tempo.jump, .Idle),
                 .Flip => b.after(tempo.flip, .Idle),
                 .Tongue | .Puff | .Grump => b.after(tempo.face, .Idle),
@@ -132,9 +166,9 @@ pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
             }
         }
     }
-    if mood is .Some(m) { return Brain { mood: m, t: 0, gait, was: s } }
+    if mood is .Some(m) { return Brain { mood: m, t: 0, gait, plan, again, was: s } }
     // Sleep has no end of its own, so its clock stops once the snoring is over.
-    Brain { mood: b.mood, t: if asleep && b.t >= tempo.snore { b.t } else { b.t + 1 }, gait, was: s }
+    Brain { mood: b.mood, t: if asleep && b.t >= tempo.snore { b.t } else { b.t + 1 }, gait, plan: b.plan, again: b.again, was: s }
 }
 
 priv fn Brain.after(b: Brain, limit: u32, then: Mood) -> Option<Mood> {

@@ -98,11 +98,12 @@ test "words: Dendi hears her name, then dances or comes" {
     say(mut p, .Dendi)
     assert p.brain.mood == .Listen && hold(mut p, NOTHING, 50).last.light
     say(mut p, .Dance)
-    assert p.brain.mood == .Dance
+    assert p.brain.mood == .Got && hold(mut p, NOTHING, 60).moods == [Mood.Got, Mood.Dance]
     let q = Pig {}
     say(mut q, .Dendi)
     let _ = hold(mut q, NOTHING, 450)
     say(mut q, .Come)
+    let _ = hold(mut q, NOTHING, 60)
     assert q.brain.mood == .Walk && q.brain.gait == .Walk
 }
 
@@ -115,12 +116,13 @@ test "words: a command without the name does nothing, the name alone makes her h
     assert hold(mut p, NOTHING, 700).moods == [Mood.Listen, Mood.Joy, Mood.Idle]
 }
 
-/// A pig that has heard her name and then, `wait` ticks later, a command.
+/// A pig that has heard her name and then, `wait` ticks later, a command, and has just begun to follow it.
 priv fn told(word: Word, wait: u32) -> Pig {
     let p = Pig {}
     say(mut p, .Dendi)
     let _ = hold(mut p, NOTHING, wait)
     say(mut p, word)
+    while p.brain.mood is .Got { let _ = p.tick(NOTHING, HOME) }
     p
 }
 
@@ -179,9 +181,35 @@ test "words: no new command works without the name, nor during another trick" {
     }
 }
 
+test "showing: each word understood is reported once, and so is each one that is not" {
+    let p = Pig {}
+    let a = p.tick(Senses { word: .Dendi }, HOME)
+    assert a.took is .Dendi && !a.huh && a.clip is .Yes && !a.ears
+    // Her own chirp is over before the microphone comes back.
+    assert hold(mut p, NOTHING, 39).last.ears == false && p.tick(NOTHING, HOME).ears
+    let b = p.tick(Senses { word: .Unknown }, HOME)
+    assert b.took is .None && b.huh && b.clip is .Huh && p.brain.mood == .Listen
+    let _ = hold(mut p, NOTHING, 100)
+    // Asked once; the second time she only shows it and her patience runs on.
+    let c = p.tick(Senses { word: .Unknown }, HOME)
+    assert c.huh && c.clip is .None && p.brain.t > 0
+    let d = p.tick(Senses { word: .Flip }, HOME)
+    assert d.took is .Flip && !d.huh && d.legs == 0 && d.clip is .Got
+    assert p.tick(NOTHING, HOME).took is .None
+    // Before the name: nothing starts, but she shows that she heard.
+    for word in [Word.Unknown, Word.Dance] {
+        let q = Pig {}
+        let e = q.tick(Senses { word }, HOME)
+        assert e.huh && e.took is .None && q.brain.mood == .Idle
+    }
+    // Deaf is deaf: while busy she shows nothing.
+    let r = told(.Dance, 60)
+    assert !r.tick(Senses { word: .Unknown }, HOME).huh
+}
+
 test "the wire: every word has its own number" {
-    let words = [Word.None, Word.Dendi, Word.Dance, Word.Come, Word.Jump, Word.Flip, Word.Face, Word.Eat]
-    for i in 0..words.len() { assert Senses.from_bits(i.to_u32() << 8).word == words[i] }
+    let words = [Word.None, Word.Dendi, Word.Dance, Word.Come, Word.Jump, Word.Flip, Word.Face, Word.Eat, Word.Unknown]
+    for i in 0..words.len() { assert Senses.from_bits(i.to_u32() << 8).word == words[i] && words[i].code() == i.to_u32() }
 }
 
 test "words: she does not hear over her own music, legs or snoring" {

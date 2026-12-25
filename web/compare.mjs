@@ -6,7 +6,7 @@ let seed = 1, sum = 0, raw = 0, left = 0;
 for (let i = 0; i < 200000; i++) {
   if (left-- === 0) {
     seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0;
-    raw = seed & 0x7bf; left = (seed >>> 10) % 900;
+    raw = seed & 0xfbf; left = (seed >>> 10) % 900;
   }
   sum = Math.imul(sum ^ e.pig_tick(pig, raw), 16777619) >>> 0;
 }
