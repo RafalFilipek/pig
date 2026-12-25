@@ -170,7 +170,7 @@ let tracker,handOn=false,stroke=0,over=0,before=null,nap=0,onNose=false;
 const dropHand=()=>{hand=0;stroke=over=0;onNose=false;before=null;D?.hand(null)};
 function felt(r){
   const m=r.multiHandLandmarks?.[0];if(!handOn||!m){dropHand();return}
-  const v=$("cam"),p=m.map(q=>({x:1-q.x,y:q.y,z:q.z}));p.aspect=v.videoWidth/v.videoHeight;
+  const v=$("cam"),p=m.map(q=>({x:1-q.x,y:q.y,z:q.z}));p.aspect=v.videoWidth/v.videoHeight;p.right=r.multiHandedness?.[0]?.label==="Left"; // The names assume a mirrored picture; ours is not.
   const q=D.hand(p),t=performance.now();
   if(before)stroke=q.s===1&&!onNose?stroke*.94+Math.hypot(q.at.x-before.x,q.at.y-before.y):0;before={x:q.at.x,y:q.at.y};
   over=q.s===16?over+1:0;

@@ -71,6 +71,8 @@ window.Dendi3D=function(canvas,skin){
   const knots=[...Array(21)].map((_,i)=>{const m=new T.Mesh(new T.SphereGeometry(1,16,12),cloth);m.castShadow=true;m.scale.setScalar(i===0?.19:i%4===0?.115:i>4&&i%4===1?.15:.12);glove.add(m);return m});
   const rods=BONES.map(([a,b])=>{const palm=a===0||b-a===4,m=new T.Mesh(new T.CylinderGeometry(palm?.16:.118,palm?.19:.122,1,14),cloth);m.castShadow=true;glove.add(m);return[m,knots[a],knots[b]]});
   const cuff=new T.Mesh(new T.TorusGeometry(.2,.075,12,28),red);glove.add(cuff);
+  // Three seams mark the back of the hand.
+  const seams=[5,9,13].map(i=>{const m=new T.Mesh(new T.CapsuleGeometry(.022,.2,4,8),new T.MeshStandardMaterial({color:0x5a1c30}));glove.add(m);return[m,i]});
   glove.visible=false;scene.add(glove);const palmAt=new T.Vector3(),Y=new T.Vector3(0,1,0);
   let w=0,h=0,blink=2,dark=0,look={x:0,y:0},sit=0,shut=0,open=0,perk=0,hop=0,last=0,walk=0,lean=0;
   const near=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
@@ -89,11 +91,15 @@ window.Dendi3D=function(canvas,skin){
       const z=q?q.point.z+.42:1.4,k=(z-ray.ray.origin.z)/ray.ray.direction.z,to=ray.ray.origin.clone().addScaledVector(ray.ray.direction,k);
       if(!glove.visible)palmAt.copy(to);else palmAt.lerp(to,.5);glove.visible=true;
       const span=Math.hypot((marks[9].x-marks[0].x)*marks.aspect,marks[9].y-marks[0].y,(marks[9].z-marks[0].z)*marks.aspect)||.1,size=.62/span;
-      knots.forEach((m,i)=>m.position.set(palmAt.x+(marks[i].x-cx)*marks.aspect*size,palmAt.y-(marks[i].y-cy)*size,palmAt.z-marks[i].z*marks.aspect*size*.8));
+      knots.forEach((m,i)=>m.position.set(palmAt.x+(marks[i].x-cx)*marks.aspect*size,palmAt.y-(marks[i].y-cy)*size,0));
+      // Through the glass, not in a mirror: what is closer to the camera is closer to Dendi.
+      const deep=q?q.point.z+.14:-9;knots.forEach((m,i)=>{m.position.z=Math.max(deep,palmAt.z+marks[i].z*marks.aspect*size*.8)});
       for(const[m,a,b]of rods){const d=b.position.clone().sub(a.position),l=d.length()||.001;m.position.copy(a.position).addScaledVector(d,.5);m.scale.y=l;m.quaternion.setFromUnitVectors(Y,d.divideScalar(l))}
+      const v=i=>knots[i].position.clone().sub(knots[0].position),back=v(5).cross(v(17)).normalize().multiplyScalar(marks.right?-1:1);
+      for(const[m,i]of seams){const a=knots[0].position,b=knots[i].position.clone().add(knots[i+4].position).multiplyScalar(.5);m.position.copy(a).lerp(b,.68).addScaledVector(back,.165);m.quaternion.setFromUnitVectors(Y,b.sub(a).normalize())}
       cuff.position.copy(knots[0].position);cuff.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),knots[9].position.clone().sub(knots[0].position).normalize());
       const nose=snout.getWorldPosition(new T.Vector3());
-      return{s:q?q.object.userData.s:0,nose:Math.hypot(nose.x-palmAt.x,nose.y-palmAt.y),at:palmAt,x:nx,y:ny};
+      return{s:q?q.object.userData.s:0,nose:Math.hypot(nose.x-palmAt.x,nose.y-palmAt.y),at:palmAt,back:back.z,x:nx,y:ny};
     },
     draw(s){ // s: mood, legs, snout, phase, light, sleep, bottle, gaze{x,y}, talk 0..1, listen
       size();const t=performance.now()/1000,dt=Math.min(.05,t-last);last=t;const k=calm?.35:1;
