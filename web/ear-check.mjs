@@ -1,10 +1,10 @@
-// Teaches Dendi three words in synthetic Polish voices (espeak-ng) and counts what she gets right.
+// Teaches Dendi all nine words in synthetic Polish voices (espeak-ng) and counts what she gets right.
 // Usage: node web/ear-check.mjs out/pig.wasm
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 const { instance: { exports: e } } = await WebAssembly.instantiate(fs.readFileSync(process.argv[2]), {});
-e.memory.grow(4);
-const EAR = 65536, SOUND = EAR + 4 * 65536 - 8192, SIZE = SOUND - EAR;
+e.memory.grow(16);
+const EAR = 65536, SOUND = 0xa8000, SIZE = SOUND - EAR;
 let seed = 7;
 const rnd = () => (seed = Math.imul(seed ^ seed >>> 15, 1 | seed) + 0x6d2b79f5 | 0, (seed >>> 0) / 2 ** 32);
 const cache = new Map();
@@ -26,7 +26,7 @@ function hear(speech, gain, noise) {
   }
   return got;
 }
-const WORDS = ["dendi", "tańcz", "chodź"], OTHERS = ["mama", "tata", "świnka", "obiad", "daj", "nie chcę", "telewizor", "kocham cię", "będzie", "dzień", "kończ", "chodnik"];
+const WORDS = ["dendi", "tańcz", "chodź", "skok", "salto", "mina", "jedz", "wstawaj", "pora spać"], OTHERS = ["mama", "tata", "świnka", "obiad", "daj", "nie chcę", "telewizor", "kocham cię", "będzie", "dzień", "kończ", "chodnik"];
 const tally = { right: 0, wrong: 0, missed: 0, fooled: 0, words: 0, others: 0 }, foolers = {};
 for (const voice of ["", "+m1", "+m3", "+m5", "+f1", "+f2", "+f3", "+f4", "+f5"]) {
   new Uint8Array(e.memory.buffer, EAR, SIZE).fill(0);

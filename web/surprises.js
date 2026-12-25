@@ -1,12 +1,12 @@
 // Shows the surprises that surprise.blood decides about. One thing at a time, small, and it always leaves.
 window.Surprises=function(D){
-  const T=THREE,g=new T.Group(),mat=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.5,envMapIntensity:.5,...o});g.visible=false;D.scene.add(g);
+  const T=THREE,g=new T.Group(),mat=Clay(T);g.visible=false;D.scene.add(g);
   const thing=f=>{const q=new T.Group();f(q);q.visible=false;g.add(q);return q},add=(to,geo,m,x=0,y=0,z=0)=>{const k=new T.Mesh(geo,m);k.position.set(x,y,z);to.add(k);return k};
   const wings=[];
   const butterfly=thing(q=>{
     const body=add(q,new T.CapsuleGeometry(.035,.2,6,12),mat(0x43162a));body.rotation.x=1.1;
     for(const k of[-1,1]){const w=new T.Group(),s=new T.Shape();s.moveTo(0,0);s.bezierCurveTo(.05,.3,.42,.38,.4,.12);s.bezierCurveTo(.4,.02,.2,.0,0,0);s.bezierCurveTo(.2,-.02,.32,-.12,.25,-.24);s.bezierCurveTo(.16,-.32,.03,-.16,0,0);
-      const m=add(w,new T.ShapeGeometry(s,18),new T.MeshStandardMaterial({color:0x7d6bff,side:2,roughness:.6,emissive:0x5a48e0,emissiveIntensity:.25}));m.scale.x=k;for(const[x,y,r]of[[.24,.17,.06],[.18,-.13,.04]])add(w,new T.CircleGeometry(r,18),new T.MeshBasicMaterial({color:0xffd34d,side:2}),x*k,y,.006);w.userData.k=k;q.add(w);wings.push(w);
+      const m=add(w,new T.ExtrudeGeometry(s,{depth:.02,bevelEnabled:true,bevelThickness:.02,bevelSize:.02,bevelSegments:3,curveSegments:18}),mat(0x7d6bff,{side:2,emissive:0x5a48e0,emissiveIntensity:.25}));m.scale.x=k;for(const[x,y,r]of[[.24,.17,.06],[.18,-.13,.04]])add(w,new T.CylinderGeometry(r,r,.07,20).rotateX(Math.PI/2),mat(0xffd34d),x*k,y,.01);w.userData.k=k;q.add(w);wings.push(w);
       const a=add(q,new T.CylinderGeometry(.006,.006,.14,5),mat(0x43162a),k*.04,.15,.06);a.rotation.z=-k*.5}
     q.scale.setScalar(1.25)});
   const bubble=thing(q=>{
@@ -17,12 +17,12 @@ window.Surprises=function(D){
   const ladybird=thing(q=>{
     const k=new T.Group();q.add(k);k.scale.setScalar(1.5);
     add(k,new T.SphereGeometry(.15,24,14,0,7,0,1.7),mat(0x2a1018)).scale.set(.95,.7,1.1);
-    for(const s of[-1,1]){const w=new T.Group();const m=add(w,new T.SphereGeometry(.17,26,18,s<0?Math.PI/2:-Math.PI/2,Math.PI,0,Math.PI/2),mat(0xf0392f,{roughness:.25,side:2}));m.scale.set(1,.8,1.15);for(const[x,z]of[[.07,.07],[.09,-.06]]){const r=.17,y=Math.sqrt(Math.max(0,1-(x/r)**2-(z/r/1.15)**2))*r*.8;add(w,new T.SphereGeometry(.028,12,8),mat(0x2a1018),s*x,y,z)}w.userData.s=s;k.add(w);shells.push(w)}
+    for(const s of[-1,1]){const w=new T.Group();const m=add(w,new T.SphereGeometry(.17,26,18,s<0?Math.PI/2:-Math.PI/2,Math.PI,0,Math.PI/2),mat(0xf0392f,{side:2}));m.scale.set(1,.8,1.15);for(const[x,z]of[[.07,.07],[.09,-.06]]){const r=.17,y=Math.sqrt(Math.max(0,1-(x/r)**2-(z/r/1.15)**2))*r*.8;add(w,new T.SphereGeometry(.028,12,8),mat(0x2a1018),s*x,y,z)}w.userData.s=s;k.add(w);shells.push(w)}
     add(k,new T.SphereGeometry(.085,18,14),mat(0x2a1018),0,.05,.2);for(const s of[-1,1]){add(k,new T.SphereGeometry(.026,10,8),new T.MeshBasicMaterial({color:0xffffff}),s*.045,.085,.262);add(k,new T.SphereGeometry(.013,8,6),new T.MeshBasicMaterial({color:0x000000}),s*.045,.085,.286)}});
   const star=thing(q=>{const c=document.createElement("canvas");c.width=256;c.height=64;const x=c.getContext("2d"),w=x.createLinearGradient(0,0,215,0);w.addColorStop(0,"#fff0");w.addColorStop(1,"#fff6c8dd");x.fillStyle=w;x.beginPath();x.moveTo(0,32);x.lineTo(215,20);x.lineTo(215,44);x.fill();x.fillStyle="#fff9d8";x.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5,r=i%2?12:30;x.lineTo(222+Math.cos(a)*r,32+Math.sin(a)*r)}x.fill();
     add(q,new T.PlaneGeometry(4,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}))});
   // The bigger events. Everything is matte, fat and soft, like lumps of clay; Dendi's own model knows nothing of it.
-  const clay=(c,o)=>mat(c,{roughness:.95,envMapIntensity:.3,...o}),ball=(to,r,m,x=0,y=0,z=0,sx=1,sy=1,sz=1)=>{const k=add(to,new T.SphereGeometry(r,24,18),m,x,y,z);k.scale.set(sx,sy,sz);return k};
+  const clay=mat,ball=(to,r,m,x=0,y=0,z=0,sx=1,sy=1,sz=1)=>{const k=add(to,new T.SphereGeometry(r,24,18),m,x,y,z);k.scale.set(sx,sy,sz);return k};
   const look2=(to,x,y,z,r,gap)=>{for(const s of[-1,1]){ball(to,r,clay(0xffffff),x+s*gap,y,z);ball(to,r*.45,clay(0x241019),x+s*gap*.92,y-r*.05,z+r*.72)}};
   const flap=[];
   const bird=c=>{const q=new T.Group(),b=clay(c);ball(q,.2,b,0,0,0,1,.95,1.15);ball(q,.12,clay(0xfff3dc),0,-.05,.11,1,1,.9);look2(q,0,.08,.17,.05,.075);const k=add(q,new T.ConeGeometry(.045,.13,12),clay(0xff9a2e),0,.01,.27);k.rotation.x=Math.PI/2;const l=ball(q,.09,b,0,.02,-.27,.7,.3,1.4);l.rotation.x=.4;
@@ -30,7 +30,7 @@ window.Surprises=function(D){
   let flock=[];
   const birds=thing(q=>{flock=[0x3fa9f5,0xffc93d,0xff7058].map(c=>{const k=bird(c);q.add(k);return k})});
   let drops,bow,pools=[];
-  const rainbow=thing(q=>{drops=new T.InstancedMesh(new T.CapsuleGeometry(.018,.13,3,6),clay(0x69b7f0),70);drops.frustumCulled=false;q.add(drops);bow=new T.Group();[0xf0483e,0xff9a2e,0xffd93d,0x5fc25a,0x3fa9f5,0x8a62e0].forEach((c,i)=>add(bow,new T.TorusGeometry(3.6-i*.2,.105,12,70,Math.PI),new T.MeshStandardMaterial({color:c,roughness:.95,transparent:true,envMapIntensity:.3})));q.add(bow);
+  const rainbow=thing(q=>{drops=new T.InstancedMesh(new T.CapsuleGeometry(.018,.13,3,6),clay(0x69b7f0),70);drops.frustumCulled=false;q.add(drops);bow=new T.Group();[0xf0483e,0xff9a2e,0xffd93d,0x5fc25a,0x3fa9f5,0x8a62e0].forEach((c,i)=>add(bow,new T.TorusGeometry(3.6-i*.2,.105,12,70,Math.PI),mat(c,{transparent:true})));q.add(bow);
     for(const[x,z,k]of[[-1.15,1.5,.42],[1.2,1.2,.5],[.2,2.3,.3]]){const m=add(q,new T.CylinderGeometry(k,k*1.05,.03,30),mat(0x7cc4f2,{roughness:.25}),x,Math.sqrt(64-x*x-z*z)-7.995,z);pools.push(m)}});
   const balloon=thing(q=>{const m=clay(0xf0483e);ball(q,.4,m,0,0,0,1,1.15,1);const k=add(q,new T.ConeGeometry(.07,.1,14),m,0,-.49,0);const c=new T.CatmullRomCurve3([0,1,2,3,4,5].map(i=>new T.Vector3(Math.sin(i*1.7)*.05,-.53-i*.17,0)));add(q,new T.TubeGeometry(c,30,.012,6),clay(0xffffff));look2(q,0,.08,.36,.07,.12)});
   let legsF=[];
