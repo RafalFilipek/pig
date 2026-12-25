@@ -14,6 +14,6 @@ window.show=(o={})=>{const P=o.t===undefined?moves.REST:moves[o.move||'flip'](o.
   apply(T,pig,null,P);skin.userData.seed.value=o.seed||0;r.render(scene,cam)};
 show({angle:+q.get('angle')||0});window.ready=true;
 // A tap makes her somersault; the mouse turns her round. ?play repeats it.
-if(q.has('play')||q.has('tap')){let t0=performance.now(),angle=0;const loop=q.has('play');addEventListener('pointermove',e=>angle=(e.clientX/innerWidth-.5)*300);addEventListener('pointerdown',()=>t0=performance.now());
-  setInterval(()=>{const n=Math.floor((performance.now()-t0)/83.3),t=loop?n*8.33%300:n*8.33;show({angle,dist:13.5,look:1.7,t:t<170?t:undefined,seed:t<170?n%3:0})},40)}
+if(q.has('play')||q.has('tap')){let t0=performance.now(),angle=0,was='';const loop=q.has('play');addEventListener('pointermove',e=>angle=(e.clientX/innerWidth-.5)*300);addEventListener('pointerdown',()=>t0=performance.now());
+  setInterval(()=>{const n=Math.floor((performance.now()-t0)/83.3),t=loop?n*8.33%300:n*8.33;const on=t<170,k=(on?n:-1)+':'+Math.round(angle)+innerWidth+innerHeight;if(k===was)return;was=k;show({angle,dist:13.5,look:1.7,t:on?t:undefined,seed:on?n%3:0})},40)}
 </script>
