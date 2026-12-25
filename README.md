@@ -29,7 +29,7 @@ blood run      # popołudnie ze świnką w terminalu
 WASI=/ścieżka/wasi-sdk ./build.sh   # symulator, kod na Cortex-M33 i porównanie obu
 ```
 
-`build.sh` potrzebuje Blood 0.0.22, wasi-sdk 25, `wabt`, `arm-none-eabi-gcc`, `qemu-system-arm` i Node.
+`build.sh` potrzebuje Blood 0.0.23, wasi-sdk 25, `wabt`, `arm-none-eabi-gcc`, `qemu-system-arm` i Node.
 
 ## Blood na mikrokontrolerze
 

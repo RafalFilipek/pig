@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds only the simulator: out/index.html. Needs Blood 0.0.22 and a clang and wasm-ld for WebAssembly
+# Builds only the simulator: out/index.html. Needs Blood 0.0.23 and a clang and wasm-ld for WebAssembly
 # (WASI=/path/to/wasi-sdk, or WASI=/usr for the system's own).
 set -eu
 cd "$(dirname "$0")/.."

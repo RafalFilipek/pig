@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the pig for the browser and for a microcontroller, and checks that both behave the same.
-# Needs Blood 0.0.22, wasi-sdk (WASI=/path/to/wasi-sdk), wabt, arm-none-eabi-gcc, qemu-system-arm and Node.
+# Needs Blood 0.0.23, wasi-sdk (WASI=/path/to/wasi-sdk), wabt, arm-none-eabi-gcc, qemu-system-arm and Node.
 set -eu
 cd "$(dirname "$0")"
 : "${WASI:?set WASI to your wasi-sdk folder}"
