@@ -68,7 +68,7 @@ window.Dendi3D=function(canvas,skin){
       back=near(back,m===15?.8:m===14?.4:0,4,dt);{const slim=Math.max(0,1.25-cam.aspect);const b=calm?0:1;cam.position.set(Math.sin(t*.31)*.05*b,2.35+back*.3+Math.sin(t*.47)*.025*b,cam.userData.far+back*(1.6+slim*6));cam.lookAt(0,1.72+back*.35,0);
         // During a lesson the sheet covers the lower part, so the picture slides until her face is in what is left.
         slide=near(slide,s.strip?1:0,6,dt);if(slide>.01){if(s.strip)strip=s.strip;cam.updateMatrixWorld();cam.clearViewOffset();const y=(1-spot.set(0,2.18,.8).project(cam).y)/2*h,zoom=Math.min(1,strip/(h*.62)),z=1+(zoom-1)*slide;cam.setViewOffset(w,h,(w-w/z)/2,y-(strip/2/z)*slide-y*(1-slide),w/z,h/z)}else if(cam.view)cam.clearViewOffset()}
-      s.dark=dark;her.pose(s,t,dt);{const y=her.crown(top).y;if(!stand)stand=y;place.tick({t,dt,dark,phase:s.phase,lift:m===15?.8:(y-stand)*1.4})}glow=near(glow,s.wide&&m!==21?1:0,5,dt);halo.material.opacity=glow*.85;
+      s.dark=dark;her.pose(s,t,dt);{const y=her.crown(top).y;if(!stand)stand=y;place.tick({t,dt,dark,phase:s.phase,lift:her.lift?her.lift():m===15?.8:(y-stand)*1.4})}glow=near(glow,s.wide&&m!==21?1:0,5,dt);halo.material.opacity=glow*.85;
       
       for(let i=signs.length;i--;){const q=signs[i],u=q.userData;u.t+=dt;q.position.y+=u.v*dt;q.position.x+=Math.sin(u.t*3+u.w)*dt*.3;q.scale.setScalar(Math.min(1,u.t*6)*.5);q.material.opacity=Math.min(1,(2-u.t)*1.5);if(u.t>2){scene.remove(q);q.material.dispose();signs.splice(i,1)}}
       r.render(scene,cam);
