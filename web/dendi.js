@@ -22,7 +22,7 @@ float moist=smoothstep(1.78,1.93,vRest.z)*smoothstep(.45,.2,length(vRest.xy-vec2
 roughnessFactor=mix(mix(roughnessFactor,.34,moist),.3,horn)+.07*(n3(vRest*9.)-.5);`)
       .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
 {vec3 rx=dFdx(vRest),ry=dFdy(vRest);float fine=1.-smoothstep(.006,.02,length(rx)+length(ry));if(fine>0.){vec3 p=vRest*70.;float a=n3(p);vec3 G=vec3(n3(p+vec3(.3,0,0))-a,n3(p+vec3(0,.3,0))-a,n3(p+vec3(0,0,.3))-a)*.16*fine;
-vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float d=dot(dx,r1);normal=normalize(abs(d)*normal-sign(d)*(dot(G,rx)*r1+dot(G,ry)*r2));}}`)
+vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float d=dot(dx,r1);vec3 nb=abs(d)*normal-sign(d)*(dot(G,rx)*r1+dot(G,ry)*r2);float l=dot(nb,nb);if(l>1e-20)normal=nb/sqrt(l);}}`)
       .replace("#include <opaque_fragment>",`{float e=1.-saturate(dot(normal,normalize(vViewPosition)));outgoingLight+=diffuseColor.rgb*vec3(1.,.42,.4)*pow(e,2.6)*.34*(1.-.7*night);}
 #include <opaque_fragment>`)};
   const strap=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.42,clearcoat:.35,clearcoatRoughness:.4,envMapIntensity:.6});
@@ -44,7 +44,7 @@ float aa=fwidth(A)*1.2;outgoingLight=mix(outgoingLight,vec3(1.),smoothstep(.255+
 outgoingLight+=vec3(.20,.25,.36)*smoothstep(.55,.95,length(n.xy))*smoothstep(-.1,.8,n.y)*(1.-.6*night);}
 #include <opaque_fragment>`)};return m};
   const shade=(g,f)=>{const p=g.attributes.position,c=new Float32Array(p.count*3),q=V();for(let i=0;i<p.count;i++){const k=f(q.fromBufferAttribute(p,i));c[i*3]=k[0];c[i*3+1]=k[1];c[i*3+2]=k[2]}g.setAttribute("color",new T.BufferAttribute(c,3));return g};
-  // A lid is a bowl with a rolled edge, turning inside the fold of skin around the eye.
+  // A lid is a bowl with a rolled edge inside the head and comes down over the ball.
   const PINK=[1,.491,.546],LINE=[.09,.014,.03];
   const lidGeo=upper=>{const pts=[],R=.2345,r=.0095;for(let i=0;i<=26;i++){const a=i/26*(Math.PI/2);pts.push(new T.Vector2(Math.max(1e-4,Math.sin(a)*R),Math.cos(a)*R))}for(let i=1;i<=9;i++){const a=i/9*Math.PI;pts.push(new T.Vector2(R-r+Math.cos(a)*r,-Math.sin(a)*r*1.35))}
     const g=new T.LatheGeometry(pts,56);return shade(g,p=>{const e=soft(.05,.0,p.y),k=soft(.20,.02,p.y)*.35,c=[PINK[0]*(1-k*.12),PINK[1]*(1-k),PINK[2]*(1-k)];return upper&&p.z>-.05?c.map((x,i)=>x+(LINE[i]-x)*soft(.012,-.002,p.y)):c.map(x=>x*(1-.25*e))})};
@@ -81,7 +81,7 @@ outgoingLight+=vec3(.20,.25,.36)*smoothstep(.55,.95,length(n.xy))*smoothstep(-.1
       const o=new T.SkinnedMesh(g,m.name==="hard"?strap:skin);o.name=m.name;o.bind(skeleton,new T.Matrix4());o.frustumCulled=false;o.castShadow=o.receiveShadow=true;if(m.shapes.length){o.updateMorphTargets();m.shapes.forEach((s,i)=>shapes[s.name]=v=>o.morphTargetInfluences[i]=v)}root.add(o)}
     for(const e of eyes)bones.head.add(e.g);bones.head.add(tongue,apple);const tag=rest.tag;lens.position.set(0,-.24,.047);shine.position.set(0,-.24,.14);bones.tag.add(lens,shine);void tag;
     proxy(1,"head",[0,1.96,.82],[1.08,.97,.95]);proxy(6,"snout",[0,1.785,1.86],[.37,.29,.24]);proxy(1,"body",[0,1.15,-.25],[.82,.76,1]);proxy(16,"tag",[0,rest.tag.y-.24,rest.tag.z+.02],[.2,.2,.07]);
-    for(const[k,q]of[[-1,"L"],[1,"R"]]){proxy(1,"ear"+q,[k*.92,2.98,.82],[.3,.42,.16]);for(const f of"FB")proxy(32,"leg"+f+q,[rest["leg"+f+q].x,.4,rest["leg"+f+q].z],[.27,.42,.3])}proxy(1,"tailA",[0,1.55,-1.5],[.2,.2,.25]);
+    for(const[k,q]of[[-1,"L"],[1,"R"]]){proxy(1,"ear"+q,[k*.92,2.98,.82],[.3,.42,.16]);for(const f of"FB")proxy(32,"leg"+f+q,[rest["leg"+f+q].x,.4,rest["leg"+f+q].z],[.27,.42,.3])}proxy(1,"tuft",[0,3.0,1.04],[.33,.24,.17]);proxy(1,"tailA",[0,1.55,-1.5],[.2,.2,.25]);
     for(const b of list)b.userData.p=b.position.clone();up=true};
 
   // ---- movement. A spring follows its target with weight: it lags, overshoots a little and settles.

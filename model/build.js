@@ -1,5 +1,5 @@
 // Run by Baku (headless Blender): skins, baked soft shadow, skeleton and face shapes -> out/dendi-raw.glb
-import { build, bones, SHAPES, REST, EYE } from './shape.mjs';
+import { build, bones, SHAPES, REST } from './shape.mjs';
 const parts = build(), Z = p => [p[0], -p[2], p[1]], BONES = bones(parts.tag);
 await ba.session.reset({}); C.scene.render.engine = 'CYCLES'; C.scene.cycles.device = 'CPU'; C.scene.cycles.samples = 160;
 const mat = D.materials.new('Skin'); mat.use_nodes = true; const made = [];
@@ -27,10 +27,6 @@ for (const m of made) { const { ob, n } = m, col = new Float32Array(n * 4);
   for (let k = 0; k < 12; k++) a = a.map((x, i) => { if (!hid[i]) return x; let s = 0, c = 0; for (const j of near[i]) if (a[j] > .02) { s += a[j]; c++; } return c ? s / c : x; });
   // The root of a part takes the light of the ring above it: its own edge lies in the skin and bakes dark.
   { let at = 0; for (const l of m.all) { if (l.rows) for (let i = 0; i < l.rows * 2; i++) a[at + i] = a[at + l.rows * 2 + i % l.rows]; at += l.P.length; } }
-  // Round the eyes two skins lie on each other and bake a dark ring; both take the light of the open skin nearest to them.
-  if (m.name === 'head') { let at = 0, open = [], fix = []; for (const l of m.all) { l.P.forEach((p, i) => { const e = EYE.at(Math.sign(p[0]) || 1), d = Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]);
-      if (l.name === 'skull' && i < 1 + 79 * 128) (d < .43 ? fix : d < .54 ? open : []).push([at + i, p]); else if (l.name.startsWith('rim') && i < l.rows * 13) fix.push([at + i, p]); }); at += l.P.length; }
-    for (const [i, p] of fix) { let s = 0, w = 0; for (const [j, q] of open) { const k = ((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2) ** -3; s += a[j] * k; w += k; } a[i] = s / w; } }
   for (let k = 0; k < 2; k++) a = a.map((x, i) => { let s = x * 2, c = 2; for (const j of near[i]) { s += a[j]; c++; } return s / c; });
   for (let i = 0; i < n; i++) { const o = Math.min(1, a[i] * 1.08), k = .30 + .70 * o; const c = m.rgb[i];
     // Light bounces inside skin: shadows keep their red longer than their green and blue.

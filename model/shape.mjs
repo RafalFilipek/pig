@@ -99,14 +99,9 @@ export function build(){
 
   for(const[k,S]of[[-1,'L'],[1,'R']]){
     // ---- ears: cupped leaves, thicker at the root, the tip bending forward
-    {const f=curve([[k*.62,2.64,.80],[k*.80,2.86,.79],[k*1.01,3.10,.83],[k*1.2,3.27,.95],[k*1.31,3.34,1.07]]),side=unit([k*-.30,.12,1]),w=t=>(.13+.215*Math.sin(Math.PI*(.12+.66*t)))*Math.sqrt(Math.max(.02,1-t**5))*(1-.42*t*t),th=t=>.105-.055*t;
-     const ring=(t,a)=>{const o=f(t),[,U,V]=frame(f,t,side),x=Math.cos(a),y=Math.sin(a),W=w(t),cup=.30*W*soft(0,.35,t);return add(add(o,V,x*W),U,y*th(t)*Math.sqrt(Math.max(.02,1-t**7))-(y>0?1:.55)*cup*(1-x*x)*(1+0*y)+cup*.45)};
-     grow('head','ear'+S,HEAD,ring,{n:40,m:26,fil:7,flare:1.25,pull:.8,tint:(p,t,a,h)=>{const inn=soft(.12,.75,Math.sin(a))*soft(-.35,.12,t)*(1-soft(.9,1,t)*.5);return mix(mix(h,C.pink,soft(-1,0,t)),C.deep,inn*.72)},weight:chain('head',[[.08,'ear'+S],[.45,'ear'+S],[.85,'tip'+S]])})}
-    // ---- eye rims: a fold of skin that hugs the eyeball
-    {const e=EYE.at(k),cy=Math.cos(k*EYE.turn),sy=Math.sin(k*EYE.turn),out=(x,y,z)=>[e[0]+x*cy+z*sy,e[1]+y,e[2]-x*sy+z*cy],[ox,oy,oz]=EYE.oval;
-     // The skin runs flat up to the eye, rounds over once and goes in behind the ball.
-     const ring=(t,a,s=REST)=>{const u=soft(0,1,t),R=lerp(.272,.2475,Math.min(1,t*1.25)),p=out(Math.cos(a)*R*ox,Math.sin(a)*R*oy,0),z=skinZ(p[0],p[1],s);p[2]=z+.005+.006*Math.sin(Math.min(1,t*1.6)*Math.PI/2)-.10*soft(.45,1,t);return p};
-     grow('head','rim'+S,HEAD,ring,{n:64,m:12,fil:7,flare:1.32,root:e,pull:.75,cap:false,tint:(p,t,a,h)=>mix(h,C.rose,.0),weight:()=>[['head',1]]})}
+    {const f=curve([[k*.62,2.64,.80],[k*.80,2.86,.79],[k*1.01,3.10,.83],[k*1.2,3.27,.95],[k*1.31,3.34,1.07]]),side=unit([k*-.30,.12,1]),w=t=>(.13+.215*Math.sin(Math.PI*(.12+.66*t)))*Math.sqrt(Math.max(.0002,1-t**5))*(1-.42*t*t),th=t=>.105-.055*t;
+     const ring=(v,a)=>{const t=1-(1-v)**1.8,o=f(t),[,U,V]=frame(f,t,side),x=Math.cos(a),y=Math.sin(a),W=w(t),cup=.30*W*soft(0,.35,t);return add(add(o,V,x*W),U,y*th(t)*Math.sqrt(Math.max(.0002,1-t**7))-(y>0?1:.55)*cup*(1-x*x)*(1+0*y)+cup*.45)};
+     grow('head','ear'+S,HEAD,ring,{n:48,m:36,fil:7,flare:1.25,pull:.8,tint:(p,t,a,h)=>{const inn=soft(.12,.75,Math.sin(a))*soft(-.35,.12,t)*(1-soft(.9,1,t)*.5);return mix(mix(h,C.pink,soft(-1,0,t)),C.deep,inn*.72)},weight:chain('head',[[.08,'ear'+S],[.45,'ear'+S],[.85,'tip'+S]])})}
     // ---- legs with a cloven hoof
     for(const[q,x,z]of[['F',k*.45,.40],['B',k*.47,-.78]]){const f=curve([[x,.50,z],[x*1.005,.34,z+.012],[x*1.01,.17,z+.03],[x*1.01,.0,z+.045]]),hoof=.60;
       const ring=(t,a)=>{const s=Math.sin(a),c_=Math.cos(a);// a = 90 degrees looks forward
