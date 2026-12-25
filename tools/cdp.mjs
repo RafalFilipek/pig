@@ -18,6 +18,6 @@ export async function open(url,{w=1100,h=900,dsf=1,flags=[]}={}){
   await send("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:dsf,mobile:false});
   await send("Emulation.setFocusEmulationEnabled",{enabled:true});
   await send("Page.navigate",{url});
-  const ev=async x=>{const r=await Promise.race([send("Runtime.evaluate",{expression:x,awaitPromise:true,returnByValue:true}),new Promise((_,no)=>setTimeout(()=>no(Error("ev timeout: "+x.slice(0,80))),12000).unref())]);if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value};
+  const ev=async x=>{const r=await Promise.race([send("Runtime.evaluate",{expression:x,awaitPromise:true,returnByValue:true}),new Promise((_,no)=>setTimeout(()=>no(Error("ev timeout: "+x.slice(0,80))),+process.env.EV_MS||12000).unref())]);if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value};
   return{send,ev,logs,sleep:t=>new Promise(r=>setTimeout(r,t)),shot:async(f,clip)=>{await ev(`(()=>{const c=document.getElementById("view");(c&&(c.getContext("webgl2")||c.getContext("webgl")))?.finish()})()`).catch(()=>{});const r=await send("Page.captureScreenshot",{format:"png",...(clip?{clip:{...clip,scale:1}}:{})});fs.writeFileSync(f,Buffer.from(r.data,"base64"))},close:()=>{p.on("exit",()=>{setTimeout(()=>{fs.rmSync(dir,{recursive:true,force:true});process.exit()},300)});p.kill()}}
 }

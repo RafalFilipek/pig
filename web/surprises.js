@@ -1,6 +1,6 @@
 // Shows the surprises that surprise.blood decides about. One thing at a time, small, and it always leaves.
 window.Surprises=function(D){
-  const T=THREE,g=new T.Group(),mat=Clay(T);g.visible=false;D.scene.add(g);
+  const T=THREE,g=new T.Group(),mat=Clay(T);g.visible=false;D.scene.add(g);D.solid(g);
   const thing=f=>{const q=new T.Group();f(q);q.visible=false;g.add(q);return q},add=(to,geo,m,x=0,y=0,z=0)=>{const k=new T.Mesh(geo,m);k.position.set(x,y,z);to.add(k);return k};
   const wings=[];
   const butterfly=thing(q=>{
@@ -20,7 +20,7 @@ window.Surprises=function(D){
     for(const s of[-1,1]){const w=new T.Group();const m=add(w,new T.SphereGeometry(.17,26,18,s<0?Math.PI/2:-Math.PI/2,Math.PI,0,Math.PI/2),mat(0xf0392f,{side:2}));m.scale.set(1,.8,1.15);for(const[x,z]of[[.07,.07],[.09,-.06]]){const r=.17,y=Math.sqrt(Math.max(0,1-(x/r)**2-(z/r/1.15)**2))*r*.8;add(w,new T.SphereGeometry(.028,12,8),mat(0x2a1018),s*x,y,z)}w.userData.s=s;k.add(w);shells.push(w)}
     add(k,new T.SphereGeometry(.085,18,14),mat(0x2a1018),0,.05,.2);for(const s of[-1,1]){add(k,new T.SphereGeometry(.026,10,8),new T.MeshBasicMaterial({color:0xffffff}),s*.045,.085,.262);add(k,new T.SphereGeometry(.013,8,6),new T.MeshBasicMaterial({color:0x000000}),s*.045,.085,.286)}});
   const star=thing(q=>{const c=document.createElement("canvas");c.width=256;c.height=64;const x=c.getContext("2d"),w=x.createLinearGradient(0,0,215,0);w.addColorStop(0,"#fff0");w.addColorStop(1,"#fff6c8dd");x.fillStyle=w;x.beginPath();x.moveTo(0,32);x.lineTo(215,20);x.lineTo(215,44);x.fill();x.fillStyle="#fff9d8";x.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5,r=i%2?12:30;x.lineTo(222+Math.cos(a)*r,32+Math.sin(a)*r)}x.fill();
-    add(q,new T.PlaneGeometry(4,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}))});
+    add(q,new T.PlaneGeometry(4,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false})).userData.thin=true});
   // The bigger events. Everything is matte, fat and soft, like lumps of clay; Dendi's own model knows nothing of it.
   const clay=mat,ball=(to,r,m,x=0,y=0,z=0,sx=1,sy=1,sz=1)=>{const k=add(to,new T.SphereGeometry(r,24,18),m,x,y,z);k.scale.set(sx,sy,sz);return k};
   const look2=(to,x,y,z,r,gap)=>{for(const s of[-1,1]){ball(to,r,clay(0xffffff),x+s*gap,y,z);ball(to,r*.45,clay(0x241019),x+s*gap*.92,y-r*.05,z+r*.72)}};
@@ -30,7 +30,7 @@ window.Surprises=function(D){
   let flock=[];
   const birds=thing(q=>{flock=[0x3fa9f5,0xffc93d,0xff7058].map(c=>{const k=bird(c);q.add(k);return k})});
   let drops,bow,pools=[];
-  const rainbow=thing(q=>{drops=new T.InstancedMesh(new T.CapsuleGeometry(.018,.13,3,6),clay(0x69b7f0),70);drops.frustumCulled=false;q.add(drops);bow=new T.Group();[0xf0483e,0xff9a2e,0xffd93d,0x5fc25a,0x3fa9f5,0x8a62e0].forEach((c,i)=>add(bow,new T.TorusGeometry(3.6-i*.2,.105,12,70,Math.PI),mat(c,{transparent:true})));q.add(bow);
+  const rainbow=thing(q=>{drops=new T.InstancedMesh(new T.CapsuleGeometry(.018,.13,3,6),clay(0x69b7f0),70);drops.frustumCulled=false;drops.userData.thin=true;q.add(drops);bow=new T.Group();[0xf0483e,0xff9a2e,0xffd93d,0x5fc25a,0x3fa9f5,0x8a62e0].forEach((c,i)=>add(bow,new T.TorusGeometry(3.6-i*.2,.105,12,70,Math.PI),mat(c,{transparent:true})));q.add(bow);
     for(const[x,z,k]of[[-1.15,1.5,.42],[1.2,1.2,.5],[.2,2.3,.3]]){const m=add(q,new T.CylinderGeometry(k,k*1.05,.03,40),new T.MeshStandardMaterial({color:0x7cc4f2,roughness:.06,envMapIntensity:1.1}),x,Math.sqrt(64-x*x-z*z)-7.985,z);m.rotation.set(z/8,0,-x/8);pools.push(m)}});
   const balloon=thing(q=>{const m=clay(0xf0483e);ball(q,.4,m,0,0,0,1,1.15,1);const k=add(q,new T.ConeGeometry(.07,.1,14),m,0,-.49,0);const c=new T.CatmullRomCurve3([0,1,2,3,4,5].map(i=>new T.Vector3(Math.sin(i*1.7)*.05,-.53-i*.17,0)));add(q,new T.TubeGeometry(c,30,.012,6),clay(0xffffff));look2(q,0,.08,.36,.07,.12)});
   let legsF=[];

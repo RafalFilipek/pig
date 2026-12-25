@@ -266,7 +266,7 @@ function mouseHand(){
   if(!mouse||handOn)return;
   if(lesson||performance.now()>mouseTill){mouse=null;dropHand();return}
   const P=[0,5,9,13,17],cx=P.reduce((a,i)=>a+OPEN[i][0],0)/5,cy=P.reduce((a,i)=>a+OPEN[i][1],0)/5,k=.1,X=(mouse[0]/1.45+1)/2,Y=(1-mouse[1]/1.45)/2;
-  const p=OPEN.map(([x,y],i)=>({x:X+(x-cx)*k,y:Y+(y-cy)*k,z:i&&i%4===0?-.03:0}));p.aspect=1;p.right=true;place(p);
+  const p=OPEN.map(([x,y],i)=>({x:X+(x-cx)*k,y:Y+(y-cy)*k,z:i&&i%4===0?-.03:0}));p.aspect=1;p.right=p.mouse=true;place(p);
 }
 view.addEventListener("pointermove",v=>{if(v.pointerType!=="mouse"||handOn)return;mouse=spot(v);mouseTill=performance.now()+8000});
 view.addEventListener("pointerleave",v=>{if(v.pointerType==="mouse"&&mouse){mouse=null;if(!handOn)dropHand()}});

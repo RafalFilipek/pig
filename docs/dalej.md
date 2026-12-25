@@ -33,21 +33,13 @@ Strona ładuje three.js 0.160.0 i czcionkę z jsdelivr, więc przeglądarka test
 - Jedna przeglądarka naraz, zawsze headless i z osobnym profilem (`cdp.mjs` robi to sam), bez Vulkana. Headless zwalnia `requestAnimationFrame`, testy podmieniają go na zegar.
 - Złącze strony z modelem: `docs/dendi-model.md`.
 
-## 1. Rękawiczka przechodzi przez Dendi (najpilniejsze, tylko zmierzone przyczyny i projekt, kodu jeszcze nie ma)
+## 1. Rękawiczka nie przechodzi przez Dendi (zrobione)
 
-Autor: „Co z tym przenikaniem?” i „to musi działać zawsze w 3d myszką czy śledzeniem ręki”. Dłoń na ryjku od przodu: palce wchodzą w ryjek i wystają za nim, biel widać w dziurkach nosa.
+`web/touch.js` układa dłoń tak samo dla myszki i dla kamery. `hand()` w `web/dendi3d.js` podaje tylko cel, a układanie dzieje się w `draw()` po `her.pose()`. Z prawdziwej skóry powstaje pole wysokości w stronę kamery; kule wzdłuż dłoni, palców i mankietu muszą leżeć nad nim. Wygładzany jest cel i poza, nigdy zakaz przenikania. Zwierzątka z `surprises.js` też są twarde (`D.solid`), krople deszczu nie (`userData.thin`).
 
-Przyczyna: `hand()` w `web/dendi3d.js` sprawdza tylko dwa promienie (środek dłoni, nadgarstek) i tylko z niewidocznymi elipsoidami `touch`. Palców nie sprawdza nikt, a głębokość dostaje jedną wartość `deep` dla całej dłoni. Poza dłoni liczy się przed `her.pose()`, więc nie zna ruchu Dendi z tej klatki.
+`node model/touch.mjs /pełna/ścieżka/three.min.js` mierzy to na kodzie strony: 9 sposobów ruchu, 22 nastroje, pełne siatki; każdy sposób osobno trwa ok. pół minuty. `WEB=/inny/web` mierzy inną wersję. Stary kod: dłoń za skórą na 122 z 235 zdjęć myszką, nowy: 0 w każdym sposobie. Zdjęcia do obejrzenia: `tools/run.sh node hands.mjs`. Prawdziwa kamera nie była sprawdzana.
 
-Projekt:
-1. Nowy plik (np. `web/touch.js`, dopisać do `mcu/web.sh` i `index.html`), jeden dla myszki i kamery. Wejście daje tylko cel: miejsce, 21 punktów, prawa czy lewa. `hand()` zapamiętuje cel, a układanie i `Glove.bend` dzieją się w `draw()` po `her.pose()`, w każdej klatce.
-2. Pole głębokości z prawdziwej skóry: z siatek w `her.root` wybrać raz rzadsze punkty (ok. co 0,05), co klatkę policzyć ich miejsca (kości i kształty ust), dodać oczy, język, jabłko, lampkę i ziemię, wrzucić do siatki w układzie kamery (perspektywicznie, komórka ok. 0,05). To samo pole mówi, co widać zza czego, więc „przed polem” znaczy zarazem „nic nie wystaje zza ryjka”.
-3. Pole wygładzić obwiednią o ograniczonym nachyleniu (ok. 1,2-1,5): krawędzie głowy stają się zboczami, dłoń zjeżdża po nich płynnie i nigdy nie skacze za Dendi. Podłoga pola poza Dendi ok. z = 0,6.
-4. Kule wzdłuż wszystkich kości dłoni, na końcach palców i na mankiecie (promienie jak w `glove.js`, mankiet ok. 0,225) mają leżeć przed polem. Kolejność: przechylić dłoń do powierzchni, odsunąć całą do kamery, ugiąć palce w granicach stawów, a resztę dołożyć jako odsunięcie całości. Ten ostatni krok zawsze ma rozwiązanie.
-5. Wygładzać cel i pozę, nie zakaz przenikania. Na ryjku z myszką: dłoń niżej, dotykają jeden lub dwa palce, oczy odsłonięte. Przy saltach, skokach i obrocie w tańcu dłoń odsuwa się do kamery. Zgubiona dłoń z kamery: chwilę zostaje, potem znika płynnie.
-6. Nie zmieniać `at`, `s` i `nose`, które zwraca `hand()`: z nich `hand.blood` robi głaskanie, kichnięcie i buziaka (2 s na nosie).
-7. Test w Node na wzór `model/check.mjs`: wszystkie wierzchołki rękawiczki i mankietu wobec pełnej siatki, gęsta siatka miejsc, 22 nastroje w kilku fazach, obie dłonie, osobno myszka i sztuczne pozy z kamery (otwarta, pięść, wskazująca, bokiem, szum, szybki ruch, wciskanie w ryjek). Najpierw zmierzyć stary kod, potem nowy. Cel: zero poza małą tolerancją. Prawdziwa kamera nie była sprawdzana.
-8. Sprawdzić też: czy dziurki nosa mają dno (siatka `head` ma otwarte krawędzie), motyla na nosie, ptaszka na głowie, jabłko i usta, uszy i chmurkę, kopytka i trawę.
+Bez karty graficznej: `MUTE=1 EV_MS=60000 CHROME_FLAGS="--no-sandbox --enable-unsafe-swiftshader"` (`MUTE` zna `glove2.mjs`). Test praw w Blood potrzebuje tam limitu ok. 100 s zamiast domyślnego.
 
 ## 2. „Dendi” przerywa od pierwszej chwili tańca (zmierzone, niewgrane)
 

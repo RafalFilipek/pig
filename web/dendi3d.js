@@ -16,8 +16,8 @@ window.Dendi3D=function(canvas,skin){
   const puff=(c,n=1,x=0,y=2.4,z=2,spread=n>1?1.6:.3)=>{if(calm)n=Math.min(n,3);for(let i=0;i<n;i++){const s=new T.Sprite(new T.SpriteMaterial({map:pic(c),transparent:true,depthTest:false}));s.position.set(x+(Math.random()-.5)*spread,y+Math.random()*.4,z);s.userData={v:.6+Math.random()*.6,t:0,w:Math.random()*6};s.scale.setScalar(.01);scene.add(s);signs.push(s)}};
 
   // A white glove that follows the hand in front of the camera.
-  const skinned=Glove(T),glove=skinned.root,knots=[...Array(21)].map(()=>new T.Vector3());
-  glove.visible=false;scene.add(glove);let palmWhen=0,lift=0;const wrist=new T.Vector3();const palmAt=new T.Vector3();
+  const glove=Glove(T),lay=Touch(T,glove),palmAt=new T.Vector3(),points=[...Array(21)].map(()=>new T.Vector3());let palmWhen=0,held=false;
+  glove.root.visible=false;scene.add(glove.root);lay.solid(her.root,touch);
   let w=0,h=0,dark=0,last=0,slide=0,strip=0,glow=0,back=0,stand=0,gfx="auto",slow=0,frames=0,seen=0;const top=new T.Vector3();
   // The picture gets lighter by itself when a device cannot keep up: 90 frames in a row at under 40 a second.
   const lighter=on=>{r.setPixelRatio(Math.min(devicePixelRatio||1,on?1.25:2));place.lighter(on);w=h=0};
@@ -41,27 +41,25 @@ window.Dendi3D=function(canvas,skin){
     crown(v){return her.crown(v)},
     hit(x,y){ray.setFromCamera(new T.Vector2(x,y),cam);const q=ray.intersectObjects(touch,false)[0];return q?{s:q.object.userData.s,at:q.point}:null},
     // `marks`: 21 points in mirrored picture coordinates, or null. Says what the hand is over.
+    // It only says where the hand should be; touch.js lays it on her in draw(), when she has moved.
     hand(marks){
-      if(!marks){glove.visible=false;return null}
+      if(!marks){held=false;lay.aim(null);return null}
       const P=[0,5,9,13,17],cx=P.reduce((a,i)=>a+marks[i].x,0)/5,cy=P.reduce((a,i)=>a+marks[i].y,0)/5;
       // The reach is stretched, so that the edges of the screen are within an arm's length.
       const nx=T.MathUtils.clamp((cx*2-1)*1.45,-1.1,1.1),ny=T.MathUtils.clamp((1-cy*2)*1.45,-1.1,1.1);
       ray.setFromCamera(new T.Vector2(nx,ny),cam);const q=ray.intersectObjects(touch,false)[0];
       const z=q?q.point.z+.42:1.4,k=(z-ray.ray.origin.z)/ray.ray.direction.z,to=ray.ray.origin.clone().addScaledVector(ray.ray.direction,k);
-      const at=performance.now(),soft=glove.visible?1-Math.exp((palmWhen-at)/24):1;palmAt.lerp(to,soft);palmWhen=at;glove.visible=true;
+      const at=performance.now(),soft=held?1-Math.exp((palmWhen-at)/24):1;palmAt.lerp(to,soft);palmWhen=at;held=true;
       const span=Math.hypot((marks[9].x-marks[0].x)*marks.aspect,marks[9].y-marks[0].y,(marks[9].z-marks[0].z)*marks.aspect)||.1,size=.62/span;
-      knots.forEach((m,i)=>m.set(palmAt.x+(marks[i].x-cx)*marks.aspect*size,palmAt.y-(marks[i].y-cy)*size,0));
       // Through the glass, not in a mirror: what is closer to the camera is closer to Dendi.
-      const deep=q?q.point.z+.14:-9;knots.forEach((m,i)=>{m.z=Math.max(deep,palmAt.z+marks[i].z*marks.aspect*size*.8)});
-      // The cuff must not sink into her forehead: the whole glove comes nearer when something is under the wrist.
-      ray.set(cam.position,wrist.copy(knots[0]).sub(cam.position).normalize());const u=ray.intersectObjects(touch,false)[0];
-      lift+=((u?Math.max(0,u.point.z+.2-knots[0].z):0)-lift)*soft;for(const m of knots)m.z+=lift;
-      const v=i=>knots[i].clone().sub(knots[0]),back=v(5).cross(v(17)).normalize().multiplyScalar(marks.right?-1:1);skinned.bend(knots,back,marks.right);
+      points.forEach((p,i)=>p.set((marks[i].x-cx)*marks.aspect*size,-(marks[i].y-cy)*size,marks[i].z*marks.aspect*size*.8));
+      const nose=her.nose(new T.Vector3());lay.aim({at:palmAt,points,right:marks.right,mouse:marks.mouse,nose});
       // What is under the glove itself, which trails a little behind the hand: arriving in one quick move is not a stroke.
-      ray.set(cam.position,wrist.copy(palmAt).sub(cam.position).normalize());const on=ray.intersectObjects(touch,false)[0];
-      const nose=her.nose(new T.Vector3());
-      return{s:on?on.object.userData.s:0,nose:Math.hypot(nose.x-palmAt.x,nose.y-palmAt.y),at:palmAt,back:back.z,x:nx,y:ny};
+      ray.set(cam.position,to.copy(palmAt).sub(cam.position).normalize());const on=ray.intersectObjects(touch,false)[0];
+      return{s:on?on.object.userData.s:0,nose:Math.hypot(nose.x-palmAt.x,nose.y-palmAt.y),at:palmAt,x:nx,y:ny};
     },
+    /// Something else in the scene that the glove must not go through.
+    solid(root){lay.solid(root)},
     draw(s){ // s: mood, legs, snout, phase, light, sleep, bottle, gaze{x,y}, talk 0..1, listen
       size();const t=performance.now()/1000;pace(t*1000);const dt=Math.min(.05,t-last);last=t;const k=calm?.35:1;
       dark=near(dark,s.sleep?1:s.mood===20?Math.min(1,s.t/700):0,1.2,dt);
@@ -70,7 +68,7 @@ window.Dendi3D=function(canvas,skin){
       back=near(back,m===15?.8:m===14?.4:0,4,dt);{const slim=Math.max(0,1.25-cam.aspect);const b=calm?0:1;cam.position.set(Math.sin(t*.31)*.05*b,2.35+back*.3+Math.sin(t*.47)*.025*b,cam.userData.far+back*(1.6+slim*6));cam.lookAt(0,1.72+back*.35,0);
         // During a lesson the sheet covers the lower part, so the picture slides until her face is in what is left.
         slide=near(slide,s.strip?1:0,6,dt);if(slide>.01){if(s.strip)strip=s.strip;cam.updateMatrixWorld();cam.clearViewOffset();const y=(1-spot.set(0,2.18,.8).project(cam).y)/2*h,zoom=Math.min(1,strip/(h*.62)),z=1+(zoom-1)*slide;cam.setViewOffset(w,h,(w-w/z)/2,y-(strip/2/z)*slide-y*(1-slide),w/z,h/z)}else if(cam.view)cam.clearViewOffset()}
-      s.dark=dark;her.pose(s,t,dt);{const y=her.crown(top).y;if(!stand)stand=y;place.tick({t,dt,dark,phase:s.phase,lift:her.lift?her.lift():m===15?.8:(y-stand)*1.4})}glow=near(glow,s.wide&&m!==21?1:0,5,dt);halo.material.opacity=glow*.85;
+      s.dark=dark;her.pose(s,t,dt);{const y=her.crown(top).y;if(!stand)stand=y;place.tick({t,dt,dark,phase:s.phase,lift:her.lift?her.lift():m===15?.8:(y-stand)*1.4})}lay.draw(cam,dt);glow=near(glow,s.wide&&m!==21?1:0,5,dt);halo.material.opacity=glow*.85;
       
       for(let i=signs.length;i--;){const q=signs[i],u=q.userData;u.t+=dt;q.position.y+=u.v*dt;q.position.x+=Math.sin(u.t*3+u.w)*dt*.3;q.scale.setScalar(Math.min(1,u.t*6)*.5);q.material.opacity=Math.min(1,(2-u.t)*1.5);if(u.t>2){scene.remove(q);q.material.dispose();signs.splice(i,1)}}
       r.render(scene,cam);

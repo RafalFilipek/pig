@@ -27,7 +27,7 @@ window.Glove=function(T){
   const geo=new T.BufferGeometry(),pos=new Float32Array(P.length*3),nor=new Float32Array(P.length*3);geo.setAttribute("position",new T.BufferAttribute(pos,3));geo.setAttribute("normal",new T.BufferAttribute(nor,3));const faces=[new T.BufferAttribute(new Uint32Array(I),1),new T.BufferAttribute(new Uint32Array(I).reverse(),1)];geo.setIndex(faces[0]); // the other hand is a mirror image, so its triangles turn the other way
   const cloth=new T.MeshPhysicalMaterial({color:0xffffff,roughness:.8,envMapIntensity:.6,emissive:0xdfe6ff,emissiveIntensity:.07}),hand=new T.Mesh(geo,cloth);hand.castShadow=hand.receiveShadow=true;hand.frustumCulled=false;
   const root=new T.Group();root.add(hand);
-  const cuff=new T.Mesh(new T.TorusGeometry(.155,.07,16,36),new T.MeshPhysicalMaterial({color:0xe0335f,roughness:.5,clearcoat:.3,envMapIntensity:.6}));cuff.castShadow=true;root.add(cuff);
+  const cuff=new T.Mesh(new T.TorusGeometry(.155,.07,16,36),new T.MeshPhysicalMaterial({color:0xe0335f,roughness:.5,clearcoat:.3,envMapIntensity:.6}));cuff.castShadow=true;cuff.add(new T.Mesh(new T.CircleGeometry(.16,36),new T.MeshPhysicalMaterial({color:0x9c1f40,roughness:.8,side:2})));root.add(cuff); // the disc closes it: nobody is inside
   const thread=new T.MeshStandardMaterial({color:0x5a2436,roughness:.8}),seams=[5,9,13].map(i=>{const m=new T.Mesh(new T.CapsuleGeometry(.017,.17,6,10),thread);root.add(m);return[m,i]});
   const fr=bones.map(()=>({o:V(),u:V(),s:V(),n:V(),l:1})),Y=V(0,1,0),Z=V(0,0,1),q=V(),across=V();
   const bend=(pt,back,right)=>{const sg=right?1:-1;across.crossVectors(q.copy(pt[9]).sub(pt[0]).normalize(),back).normalize(); // fingers bend around this axis, also in a closed fist
