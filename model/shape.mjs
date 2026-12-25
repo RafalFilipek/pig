@@ -21,9 +21,10 @@ const headSolid=(p,s)=>{const q=[Math.abs(p[0]),p[1],p[2]];
   d=melt(d,egg(p,[0,-.30,.66],[.5,.38,.28]),.4);
   if(s.puff)d=melt(d,ball(q,[.66,-.36,.52],.30+.21*s.puff),.34);
   if(s.smile)d=melt(d,ball(q,[.6,-.2,.62],.24+.09*s.smile),.3);
-  // Brow over each eye, and a bed for the eyeball.
-  d=melt(d,egg(q,[.44,.36,.76],[.24,.12,.14]),.22);
-  return carve(d,ball(q,[.45,.16,.95],.215),.16)};
+  // A shallow bed for each eyeball; the skin comes up to it evenly all round, without brow or folds.
+  const ex=q[0]-.45,ey=q[1]-.16,ez=q[2]-.835,c=Math.cos(.3),n=Math.sin(.3),f=[ex*c-ez*n,ey,ex*n+ez*c];// the eye's own frame
+  d=melt(d,egg(f,[0,.03,-.17],[.40,.42,.225]),.34);
+  return carve(d,ball(f,[0,0,.93],.90),.20)};
 const reach=(f,d,far=2.6)=>{let a=0,b=far;for(let i=0;i<24;i++){const m=(a+b)/2;if(f(mul(d,m))<0)a=m;else b=m}return(a+b)/2};
 export const headAt=(d,s=REST)=>add(HC,d,reach(p=>headSolid(p,s),d));
 /// How far towards the viewer the head's skin lies at this x and y.
@@ -36,7 +37,7 @@ const HEAD={c:HC,at:headAt},BODY={c:BC,at:bodyAt};
 // ---- colours, linear light
 const hex=h=>[1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});
 export const C={pink:hex('#ffbac3'),rose:hex('#f4808f'),deep:hex('#e85f74'),cream:hex('#ffd3d1'),hoof:hex('#8a4a56'),hoofLow:hex('#6b3340'),mouth:hex('#5c1426'),throat:hex('#2c0812'),nostril:hex('#8c3a4c'),line:hex('#8a2f42'),red:hex('#dd2748'),redDark:hex('#a81636'),gold:hex('#ffc24a')};
-const headTint=(p)=>{const q=add(p,HC,-1),x=Math.abs(q[0]);let c=mix(C.pink,C.cream,clamp((-q[1]-.42)*1.3)*.8);c=mix(c,C.rose,.62*Math.exp(-((x-.74)**2+(q[1]+.24)**2*1.25+(q[2]-.6)**2*.5)/.055));return mix(c,C.rose,.18*soft(.5,1,q[1]))};
+const headTint=(p)=>{const q=add(p,HC,-1),x=Math.abs(q[0]);let c=mix(C.pink,C.cream,clamp((-q[1]-.42)*1.3)*.8);c=mix(c,C.rose,.78*Math.exp(-((x-.74)**2+(q[1]+.24)**2*1.25+(q[2]-.6)**2*.5)/.055));return mix(c,C.rose,.18*soft(.5,1,q[1]))};
 const bodyTint=p=>{const q=add(p,BC,-1);return mix(mix(C.pink,C.rose,.12*soft(0,.7,q[1])),C.cream,clamp((-q[1]-.1)*1.5)*.85)};
 
 export function build(){
@@ -56,8 +57,8 @@ export function build(){
        Y+=bend*.075*(1-Math.exp(-X*X/.075))*Math.exp(-far*2.4)-.018*(1-s.puff);
        const d=dirOf(X,Y);let p=headAt(d,s);
        // The crease of the mouth and a soft lower lip; dimples at the corners.
-       const cd=far*2;p=add(p,d,-.052*Math.exp(-((cd/.034)**2))*(1-.45*gap)+(side<0?.022:.012)*Math.exp(-(((cd-.085)/.045)**2))*(1-Math.abs(u)**4)+.045*s.puff*Math.exp(-((cd/.1)**2)));
-       const cor=Math.hypot(Math.abs(X)-half*1.12,Y-bend*.075*(1-Math.exp(-X*X/.075)))*2;p=add(p,d,-.014*(1+s.smile)*(1-s.puff)*Math.exp(-((cor/.085)**2)));
+       const cd=far*2;p=add(p,d,-.052*Math.exp(-((cd/.034)**2))*(1-.45*gap)+(side<0?.009:.004)*Math.exp(-(((cd-.085)/.045)**2))*(1-Math.abs(u)**4)+.045*s.puff*Math.exp(-((cd/.1)**2)));
+       const cor=Math.hypot(Math.abs(X)-half*1.12,Y-bend*.075*(1-Math.exp(-X*X/.075)))*2;p=add(p,d,-.006*(1-s.puff)*Math.exp(-((cor/.10)**2)));
        if(side<0)p=add(p,[0,-1,-.25],.05*s.open*Math.exp(-far*2.2));
        return deep?add(add(p,d,-deep*(.12+.34*s.open)),[0,1,0],(low?.05:-.02)*gap*deep):p};
      P.push(headAt(mul(A,-1),s));
@@ -92,8 +93,8 @@ export function build(){
 
   // ---- snout: a plump button with two real nostrils
   {const c=[0,1.785,1.74],hole=(x,y)=>Math.hypot((Math.abs(x)-.137+.12*(y-.0))/.058,(y+.0)/.098),R=a=>{const e=2.25;return 1/Math.pow(Math.pow(Math.abs(Math.cos(a))/.365,e)+Math.pow(Math.abs(Math.sin(a))/.282,e),1/e)};
-   const ring=(t,a,s=REST)=>{const r=R(a),y=Math.sin(a),x=Math.cos(a);let k,z;if(t<.3){const u=t/.3;k=1.0+.045*Math.sin(u*Math.PI*.8);z=u*.2}else if(t<.55){const u=(t-.3)/.25*Math.PI/2,b=.105;k=1.027-b/r*(1-Math.cos(u))*1.02;z=.2+b*Math.sin(u)}else{const u=(t-.55)/.45,e=1.027-.105/r*1.02;k=e*(1-u*.97);z=.305+.028*(1-(1-u)**2)}
-     const px=x*r*k,py=y*r*k;if(t>.5)z-=.125*Math.exp(-(hole(px,py)**4)*.9)-.014*Math.exp(-((hole(px,py)-1.35)**2)*6);const f=soft(0,.32,t),Z=c[2]+z;return[c[0]+px,c[1]+py+z*.05,f>=1?Z:lerp(skinZ(px,c[1]+py,s)+.05+.10*t/.3,Z,f)]};
+   const ring=(t,a,s=REST)=>{const r=R(a),y=Math.sin(a),x=Math.cos(a);let k,z;if(t<.3){const u=t/.3;k=1.0+.027*soft(0,1,u);z=u*.2}else if(t<.55){const u=(t-.3)/.25*Math.PI/2,b=.105;k=1.027-b/r*(1-Math.cos(u))*1.02;z=.2+b*Math.sin(u)}else{const u=(t-.55)/.45,e=1.027-.105/r*1.02;k=e*(1-u*.97);z=.305+.028*(1-(1-u)**2)}
+     const px=x*r*k,py=y*r*k;if(t>.5)z-=.125*Math.exp(-(hole(px,py)**4)*.9);const f=soft(0,.32,t),Z=c[2]+z;return[c[0]+px,c[1]+py+z*.05,f>=1?Z:lerp(skinZ(px,c[1]+py,s)+.05+.10*t/.3,Z,f)]};
    grow('head','snout',HEAD,ring,{n:80,m:46,fil:8,flare:1.13,root:[0,1.785,1.75],tint:(p,t,a,h)=>{const b=mix(h,C.rose,.62*soft(-1,.25,t)),q=t>.5?hole(p[0],p[1]-c[1]-.016):9;return mix(mix(b,C.deep,.16*soft(.3,.6,t)),C.nostril,1-soft(.45,1.12,q))},weight:t=>t<=-1?[['head',1]]:[['head',1-soft(-1,.12,t)],['snout',soft(-1,.12,t)]].filter(w=>w[1]>.001)})}
 
   for(const[k,S]of[[-1,'L'],[1,'R']]){
@@ -103,8 +104,9 @@ export function build(){
      grow('head','ear'+S,HEAD,ring,{n:40,m:26,fil:7,flare:1.25,pull:.8,tint:(p,t,a,h)=>{const inn=soft(.12,.75,Math.sin(a))*soft(-.35,.12,t)*(1-soft(.9,1,t)*.5);return mix(mix(h,C.pink,soft(-1,0,t)),C.deep,inn*.72)},weight:chain('head',[[.08,'ear'+S],[.45,'ear'+S],[.85,'tip'+S]])})}
     // ---- eye rims: a fold of skin that hugs the eyeball
     {const e=EYE.at(k),cy=Math.cos(k*EYE.turn),sy=Math.sin(k*EYE.turn),out=(x,y,z)=>[e[0]+x*cy+z*sy,e[1]+y,e[2]-x*sy+z*cy],[ox,oy,oz]=EYE.oval;
-     const ring=(t,a,s=REST)=>{const R=lerp(.300,.2475,soft(0,1,t))-.0*t,z=t<.6?lerp(.0,.058,Math.sin(t/.6*Math.PI/2)):lerp(.058,-.03,((t-.6)/.4)**1.5);const p=out(Math.cos(a)*R*ox,Math.sin(a)*R*oy,(z+.005)+(Math.sin(a)>0?.02*Math.sin(a):0)),f=soft(0,.62,t);if(f<1)p[2]=lerp(skinZ(p[0],p[1],s)+.012+.03*t,p[2],f);return p};
-     grow('head','rim'+S,HEAD,ring,{n:64,m:12,fil:7,flare:1.13,root:e,pull:.75,cap:false,tint:(p,t,a,h)=>mix(h,C.rose,.2*soft(-.3,.7,t)),weight:()=>[['head',1]]})}
+     // The skin runs flat up to the eye, rounds over once and goes in behind the ball.
+     const ring=(t,a,s=REST)=>{const u=soft(0,1,t),R=lerp(.272,.2475,Math.min(1,t*1.25)),p=out(Math.cos(a)*R*ox,Math.sin(a)*R*oy,0),z=skinZ(p[0],p[1],s);p[2]=z+.005+.006*Math.sin(Math.min(1,t*1.6)*Math.PI/2)-.10*soft(.45,1,t);return p};
+     grow('head','rim'+S,HEAD,ring,{n:64,m:12,fil:7,flare:1.32,root:e,pull:.75,cap:false,tint:(p,t,a,h)=>mix(h,C.rose,.0),weight:()=>[['head',1]]})}
     // ---- legs with a cloven hoof
     for(const[q,x,z]of[['F',k*.45,.40],['B',k*.47,-.78]]){const f=curve([[x,.50,z],[x*1.005,.34,z+.012],[x*1.01,.17,z+.03],[x*1.01,.0,z+.045]]),hoof=.60;
       const ring=(t,a)=>{const s=Math.sin(a),c_=Math.cos(a);// a = 90 degrees looks forward

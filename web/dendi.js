@@ -36,11 +36,11 @@ vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),r1=cross(dy,normal),r2=cros
     s.fragmentShader="uniform vec3 gaze;uniform float spark,wide,night;varying vec3 vBall;\n"+s.fragmentShader
       .replace("#include <color_fragment>",`#include <color_fragment>
 {vec3 g=normalize(gaze),b=normalize(vBall);float a=acos(clamp(dot(g,b),-1.,1.));vec3 up=normalize(vec3(0,1,0)-g*g.y),rt=cross(up,g);vec2 q=vec2(dot(b,rt),dot(b,up));float w=atan(q.y,q.x);
-float pupil=mix(.33,.43,max(wide,night*.6)),iris=.86;float fib=.5+.5*sin(w*37.+3.*sin(w*9.));
-vec3 brown=mix(vec3(.030,.008,.006),vec3(.36,.115,.036),smoothstep(.05,-.62,q.y))*(.72+.28*fib);
+float pupil=mix(.36,.46,max(wide,night*.6)),iris=.86;float fib=.5+.5*sin(w*37.+3.*sin(w*9.));
+vec3 brown=mix(vec3(.050,.014,.009),vec3(.50,.17,.052),smoothstep(.22,-.62,q.y))*(.72+.28*fib);
 vec3 c=mix(vec3(.007,.003,.005),brown,smoothstep(pupil-.05,pupil+.09,a));c=mix(c,vec3(.010,.004,.007),smoothstep(iris-.24,iris+.04,a));diffuseColor.rgb=c;}`)
       .replace("#include <opaque_fragment>",`{vec3 n=normalize(normal);float A=length((n.xy-vec2(-.30,.40))*vec2(1.,.92)),B=length(n.xy-vec2(.34,-.36));
-float aa=fwidth(A)*1.2;outgoingLight=mix(outgoingLight,vec3(1.),smoothstep(.215+aa,.215-aa,A)*spark);outgoingLight=mix(outgoingLight,vec3(1.,.95,.93),.85*smoothstep(.09+aa,.09-aa,B)*spark);
+float aa=fwidth(A)*1.2;outgoingLight=mix(outgoingLight,vec3(1.),smoothstep(.255+aa,.255-aa,A)*spark);outgoingLight=mix(outgoingLight,vec3(1.,.95,.93),.85*smoothstep(.11+aa,.11-aa,B)*spark);
 outgoingLight+=vec3(.20,.25,.36)*smoothstep(.55,.95,length(n.xy))*smoothstep(-.1,.8,n.y)*(1.-.6*night);}
 #include <opaque_fragment>`)};return m};
   const shade=(g,f)=>{const p=g.attributes.position,c=new Float32Array(p.count*3),q=V();for(let i=0;i<p.count;i++){const k=f(q.fromBufferAttribute(p,i));c[i*3]=k[0];c[i*3+1]=k[1];c[i*3+2]=k[2]}g.setAttribute("color",new T.BufferAttribute(c,3));return g};
@@ -88,7 +88,7 @@ outgoingLight+=vec3(.20,.25,.36)*smoothstep(.55,.95,length(n.xy))*smoothstep(-.1
   let up=false;const springs={};
   const spring=(id,to,hz,damp,dt)=>{const s=springs[id]||(springs[id]={x:to,v:0}),w=hz*tau,n=Math.max(1,Math.ceil(dt/.012)),h=dt/n;for(let i=0;i<n;i++){s.v+=(w*w*(to-s.x)-2*damp*w*s.v)*h;s.x+=s.v*h}return s.x};
   const near=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt)),wave=(t,a,b,c)=>.5*Math.sin(t*a)+.3*Math.sin(t*b+1.3)+.2*Math.sin(t*c+4.1);
-  let blink=2,twice=false,shut=0,walk=0,sit=0,air=0,turn=0,cheer=0,fond=0,jolt=0,lit=0,flick=3,flickOf=1,flickAt=9,twitch=2,twitchAt=9,dart=1,dx=0,dy=0,wagAt=9,wag=5,lastY=0,lastV=0,mouth=0;
+  let blink=2,twice=false,shut=0,walk=0,sit=0,air=0,turn=0,spin=0,cheer=0,fond=0,jolt=0,lit=0,flick=3,flickOf=1,flickAt=9,twitch=2,twitchAt=9,dart=1,dx=0,dy=0,wagAt=9,wag=5,lastY=0,lastV=0,mouth=0;
   const m4=new T.Matrix4(),inv=new T.Matrix4(),hip=V(),aim=V(),down=V(0,-1,0),quat=new T.Quaternion(),q2=new T.Quaternion(),qx=new T.Quaternion(),sc=V(),FEET=[["FL",-1,1],["FR",1,1],["BL",-1,-1],["BR",1,-1]];
   const place=(b,x=0,y=0,z=0)=>{const p=bones[b].userData.p;bones[b].position.set(p.x+x,p.y+y,p.z+z)};
 
@@ -108,7 +108,7 @@ outgoingLight+=vec3(.20,.25,.36)*smoothstep(.55,.95,length(n.xy))*smoothstep(-.1
     react(what){if(what==="cheer")cheer=1;else if(what==="hic")jolt=1;else fond=1},
     /// One picture. `s` is described in README.md; `t` is the time and `dt` the step, in seconds.
     pose(s,t,dt){
-      if(!up)return;const k=calm?.35:1,m=s.mood,T0=s.t,g=s.gaze;night.value=s.dark;skin.envMapIntensity=.55-.3*s.dark;lidMat.envMapIntensity=skin.envMapIntensity;
+      if(!up)return;dt=clamp(dt||0,0,.05);const k=calm?.35:1,m=s.mood,T0=s.t,g=s.gaze;night.value=s.dark;skin.envMapIntensity=.55-.3*s.dark;lidMat.envMapIntensity=skin.envMapIntensity;
       const bed=m===20?soft(250,560,T0):0,abed=s.sleep?1:bed,awake=1-abed,dance=m===2,joy=m===13||m===19;
       sit=near(sit,abed,2.6,dt);const lie=soft(0,1,sit);
       const move=s.legs!==0&&m!==14&&m!==15;walk=near(walk,move?1:0,8,dt);const amp=walk*k,ph=s.phase;
@@ -118,25 +118,26 @@ outgoingLight+=vec3(.20,.25,.36)*smoothstep(.55,.95,length(n.xy))*smoothstep(-.1
       if(m===14&&T0<140){const u=T0%70/70;fly=u>.14&&u<.88?4*(u-.14)*(.88-u)/.5476:0;press=u<.14?Math.sin(u/.14*Math.PI)*.9:u>.88?Math.sin((u-.88)/.12*Math.PI)*.8:0;tuck=fly;fly*=.78}
       if(m===15){const u=clamp((T0-15)/110);fly=4*u*(1-u);press=T0<15?Math.sin(T0/15*Math.PI)*1.1:T0>125&&T0<148?Math.sin((T0-125)/23*Math.PI)*1.1:0;tuck=fly;turn=calm?0:soft(0,1,u)*tau;fly*=1.2}else turn=turn>.01&&turn<tau-.02?near(turn,tau,8,dt):0;
       air=fly*k>air?fly*k:near(air,fly*k,16,dt);cheer=Math.max(0,cheer-dt*1.2);
-      const hop=Math.abs(Math.sin(cheer*tau))*.36*cheer*k+(m===13?Math.abs(Math.sin(t*9))*.2*k:0),beat=dance?t*tau/.96:0,bounce=dance?Math.abs(Math.sin(beat))*.075*k:0;
-      const y=air+hop;const vy=(y-lastY)/Math.max(dt,.001),push=clamp((vy-lastV)*.05,-1.5,1.5);lastY=y;lastV=near(lastV,vy,30,dt);
-      const land=hop>0&&hop<.05?.35:0,sq=spring("squash",1-.17*press*k-.06*land+clamp(vy*.018,-.05,.09)*k,4.2,.42,dt);
+      const hop=Math.abs(Math.sin(cheer*tau))*.36*cheer*k+(m===13?Math.abs(Math.sin(t*9))*.2*k:0),beat=dance?T0*tau/96:0,bar=dance?T0/48%8:0,nod=bar>=4&&bar<6?Math.max(0,Math.sin(beat*2))*k:0,whirl=dance&&!calm&&T0>=288?soft(6,7.9,bar):0,bounce=dance?Math.abs(Math.sin(beat))*(whirl>0&&whirl<1?.30:.13)*k:0;
+      if(whirl>0)spin=whirl*tau;else spin=spin>.01&&spin<tau-.02?near(spin,tau,7,dt):0;
+      const y=air+hop+(whirl>0&&whirl<1?bounce:0);const vy=(y-lastY)/Math.max(dt,.001),push=clamp((vy-lastV)*.05,-1.5,1.5);lastY=y;lastV=near(lastV,vy,30,dt);
+      const land=hop>0&&hop<.05?.35:0,sq=spring("squash",1-.17*press*k-.06*land-(dance?.07*Math.abs(Math.cos(beat))**3*k:0)+clamp(vy*.018,-.05,.09)*k,4.2,.42,dt);
       const wideness=1/Math.sqrt(sq),R=bones.root;R.scale.set(wideness,sq,wideness);R.rotation.x=turn;R.position.set(0,y+1.45-1.45*Math.cos(turn),-1.45*Math.sin(turn));
-      R.rotation.y=near(R.rotation.y,dance?Math.sin(beat*.5)*.30*k:(s.wide?0:g.x*.22-.12*awake),4.5,dt);
+      R.rotation.y=near(R.userData.y||0,dance?Math.sin(beat*.5)*.26*k:(s.wide?0:g.x*.22-.12*awake),4.5,dt);R.rotation.order="YXZ";const facing=R.userData.y=R.rotation.y;R.rotation.y=facing+spin;
 
       // The trunk: breath, weight moving from foot to foot, a roll in the walk, hips in the dance.
       const slow=s.sleep||abed>.6,breath=Math.sin(t*(slow?1.35:2.3))+(slow?.25*Math.sin(t*2.7+.6):0),shift=wave(t,.43,.71,1.13)*awake*(1-walk)*k;
-      const bx=spring("bx",shift*.045+(dance?Math.sin(beat*.5)*.09*k:0),1.6,.7,dt),by=-.31*lie-.05*press*k+bounce*.5-(dance?.045:0)+Math.abs(Math.sin(ph))*.055*amp+breath*(slow?.012:.005);
-      const B=bones.body,step=Math.sin(ph);place("body",bx,by,(m===6?.06:0)-.05*lie);B.rotation.set(spring("bp",(m===4?(s.snout?.10:-.07):0)+(m===6?.07:0)+.02*Math.sin(ph*2)*amp,3,.6,dt),(dance?-Math.sin(beat*.5)*.10*k:0)+step*.045*amp,spring("br",step*.05*amp-bx*.45+(dance?Math.sin(beat*.5)*.10*k:0)+Math.sin(fond*13)*.035*fond*k,3.2,.55,dt));
+      const bx=spring("bx",shift*.045+(dance?Math.sin(beat)*.10*k:0),dance?3.2:1.6,.7,dt),by=-.31*lie-.05*press*k+bounce*.4-(dance?.05:0)+Math.abs(Math.sin(ph))*.055*amp+breath*(slow?.012:.005);
+      const B=bones.body,step=Math.sin(ph);place("body",bx,by,(m===6?.06:0)-.05*lie);B.rotation.set(spring("bp",(m===4?(s.snout?.10:-.07):0)+(m===6?.07:0)+.02*Math.sin(ph*2)*amp,3,.6,dt),(dance?-Math.sin(beat)*.10*k:0)+step*.045*amp,spring("br",step*.05*amp-bx*.45+(dance?Math.sin(beat)*.10*k:0)+Math.sin(fond*13)*.035*fond*k,3.2,.55,dt));
       const br=breath*(slow?.022:.010);B.scale.set(1+br,1+br*.8,1+br*.6);
 
       // The head: it leads with the look, then the rest follows.
       const huh=s.huh<1.7&&!s.sleep?Math.sin(Math.min(1,s.huh/.35)*1.57)*(s.huh<1?1:-.7)*(s.huh>1.4?(1.7-s.huh)/.3:1):0;fond=Math.max(0,fond-dt*.9);jolt=Math.max(0,jolt-dt*3.5);
-      const sneeze=m===4?(s.snout?.34:-.27*soft(0,38,T0)):0,yawn=m===20?Math.sin(clamp(T0/150)*Math.PI):0,chew=m===7?Math.sin(T0*.17):0,idle=awake*(1-walk)*k*(s.wide?.4:1);
-      const hy=abed>.6?.12:s.wide?0:g.x*.36+wave(t,.31,.53,.97)*.05*idle,hx=abed>.6?.15:-.24*yawn+(s.wide?-.07:sneeze-g.y*.22+(m===7?.05+chew*.035:0)+(m===5?.10:0)+(m===17?-.05:0)+(m===18?.13:0))+wave(t,.37,.83,1.21)*.02*idle,hz=abed>.6?.13:huh*.34+(m===16?.14:0)+(m===5?.12+Math.sin(t*1.7)*.04:0)+Math.sin(fond*12)*.17*fond*k+(dance?Math.sin(beat*.5+.7)*.15*k:0)-step*.035*amp+wave(t,.29,.61,1.07)*.03*idle;
+      const sneeze=m===4?(s.snout?.34:-.27*soft(0,38,T0)):0,yawn=m===20?Math.sin(clamp(T0/150)*Math.PI):0,cyc=T0%160,meal=m===7,reachA=meal&&T0<806?soft(118,150,cyc)*(cyc<160?1:0)+(T0>=160?1-soft(0,16,cyc):0):0,full=meal&&T0>=160&&T0<960?soft(4,18,cyc)*(1-soft(96,118,cyc)):0,chew=full*Math.sin(T0*.19),idle=awake*(1-walk)*k*(s.wide?.4:1);
+      const hy=abed>.6?.12:s.wide?0:g.x*.36+wave(t,.31,.53,.97)*.05*idle,hx=abed>.6?.15:-.24*yawn+(s.wide?-.07:sneeze-g.y*.22+(meal?.02+.16*reachA+chew*.045-.05*full:0)+(m===5?.10:0)+nod*.26+(m===17?-.05:0)+(m===18?.13:0))+wave(t,.37,.83,1.21)*.02*idle,hz=abed>.6?.13:huh*.34+(m===16?.14:0)+(m===5?.12+Math.sin(t*1.7)*.04:0)+Math.sin(fond*12)*.17*fond*k+(dance?Math.sin(beat*.5+.7)*.24*k:0)-step*.035*amp+wave(t,.29,.61,1.07)*.03*idle;
       const H=bones.head,HY=spring("hy",clamp(hy,-.42,.42),2.1,.72,dt),HX=spring("hx",clamp(hx,-.36,.34),s.mood===4?6:2.4,.62,dt),HZ=spring("hz",clamp(hz,-.38,.38),2.3,.58,dt);
       H.rotation.set(clamp(HX,-.4,.36),clamp(HY,-.45,.45),clamp(HZ,-.42,.42));H.scale.set(1/(1+br),1/(1+br*.8),1/(1+br*.6));
-      place("head",0,breath*(slow?.012:.006)+Math.sin(jolt*Math.PI)*.10*k-Math.abs(Math.sin(ph-.6))*.03*amp-.05*press*k,(m===6?.16:0)+.03*lie);
+      place("head",0,breath*(slow?.012:.006)+Math.sin(jolt*Math.PI)*.10*k-Math.abs(Math.sin(ph-.6))*.03*amp-.05*press*k,(m===6?.16:0)+.03*lie+.10*reachA*k);
 
       // Ears hang on springs, so they trail behind every turn, hop and stop.
       const perk=spring("perk",s.listen||joy?1:abed>.5||m===18||m===8?-1:clamp(s.hear*1.5)+(m===3?.3:0),3,.6,dt);
@@ -157,7 +158,7 @@ outgoingLight+=vec3(.20,.25,.36)*smoothstep(.55,.95,length(n.xy))*smoothstep(-.1
       for(const[n,sx,fr]of FEET){const L="leg"+n,F="foot"+n,h0=rest[L],f0=rest[F],pair=sx*fr<0?1:-1,c=ph+(pair>0?0:Math.PI),lift=Math.max(0,Math.sin(c+Math.PI/2));
         // A foot swings forward in the air and rides back with the ground.
         let x=f0.x,yy=f0.y,z=f0.z,pitch=0;z+=Math.sin(c)*.40*amp;yy+=lift*.17*amp;pitch-=Math.cos(c)*.0+Math.sin(c)*-.22*amp-lift*.18*amp;
-        if(dance){const on=Math.max(0,Math.sin(beat*.5*1+(sx>0?0:Math.PI)))*k*(fr>0?1:.4);yy+=on*.12;pitch+=on*.2}
+        if(dance){const on=Math.max(0,Math.sin(beat+(sx*fr>0?0:Math.PI)))**.8*k*(fr>0?1:.45);yy+=on*.19;z+=on*.10*fr;pitch-=on*.30}
         if(tuck){yy+=(.16+.05*fr)*tuck*k;z+=(fr>0?.16:-.10)*tuck*k;pitch+=(fr>0?-.45:.5)*tuck*k}
         if(lie>.001){const lx=fr>0?f0.x*1.12:f0.x*1.5,lz=fr>0?.84:-.40,ly=.226;x+=(lx-x)*lie;z+=(lz-z)*lie;yy+=(ly-yy)*lie;pitch+=((fr>0?-.28:-.12)-pitch)*lie}
         yy+=.27*Math.abs(Math.sin(pitch));// a tilted hoof stands on its edge
@@ -166,18 +167,20 @@ outgoingLight+=vec3(.20,.25,.36)*smoothstep(.55,.95,length(n.xy))*smoothstep(-.1
 
       // Eyes: small darts, blinks that sometimes come in twos, a lower lid that rises with a smile.
       dart-=dt;if(dart<0){dart=.5+Math.random()*2.2;dx=(Math.random()-.5)*.16;dy=(Math.random()-.5)*.10}
-      const lx=near(gaze.value.x/Math.max(.2,gaze.value.z),m===17?0:g.x*.42+dx*idle,16,dt),ly=near(gaze.value.y/Math.max(.2,gaze.value.z),g.y*.30+dy*idle+(m===7?-.18:0),16,dt);gaze.value.set(lx,ly,1).normalize();wide.value=near(wide.value,s.wide||joy?1:0,6,dt);
+      const lx=near(gaze.value.x/Math.max(.2,gaze.value.z),m===17?0:g.x*.42+dx*idle,16,dt),ly=near(gaze.value.y/Math.max(.2,gaze.value.z),g.y*.30+dy*idle+(meal?-.22*(1-full):0),16,dt);gaze.value.set(lx,ly,1).normalize();wide.value=near(wide.value,s.wide||joy?1:0,6,dt);
       blink-=dt;if(blink<-.15){twice=!twice&&Math.random()<.25;blink=twice?.12:1.6+Math.random()*3.6}
-      const smile=spring("smile",abed>.5?.25:joy||m===5||m===16||m===6?1:dance?.75:m===10||m===18||m===8||m===17?0:s.wide?.35:.18+.12*Math.sin(t*.4),3,.8,dt);
-      const close=s.sleep||m===6||m===5?1:m===4?(T0<75?.55+.45*soft(5,35,T0):.1):m===20?Math.max(yawn*.85,soft(150,500,T0)):m===21?.5:m===18?.40:blink<0?1:m===10?.6:s.wide?-.06:dance?.06:.0;shut=near(shut,close,blink<0?42:13,dt);
-      eyes.forEach((e,i)=>{const own=m===21?(i?1:.42):m===16&&!i?1:shut,squint=.30*smile*(1-Math.max(0,own)*.5);e.u.rotation.x=-1.12+own*1.50;e.l.rotation.x=-1.20+own*.84+squint*(1-Math.max(0,own));e.U.rotation.z=(m===18?e.k*.38:m===8||m===10?-e.k*.26:-e.k*.05)*(1-.6*Math.max(0,own))});spark.value=1;
+      const smile=spring("smile",abed>.5?.25:joy||m===5||m===16||m===6?1:dance?1:m===10||m===18||m===8||m===17?0:s.wide?.35:.18+.12*Math.sin(t*.4),3,.8,dt);
+      const close=s.sleep||m===6||m===5?1:m===4?(T0<75?.55+.45*soft(5,35,T0):.1):m===20?Math.max(yawn*.85,soft(150,500,T0)):m===21?.5:m===18?.40:blink<0?1:m===10?.6:s.wide?-.06:dance&&nod>.2?1:.0;shut=near(shut,close,blink<0?42:24,dt);
+      eyes.forEach((e,i)=>{const own=m===21?(i?1:.42):m===16&&!i?1:shut,squint=(.13*smile+.42*full)*(1-Math.max(0,own)*.5);e.u.rotation.x=-1.27+own*1.65;e.l.rotation.x=-1.32+own*.96+squint*(1-Math.max(0,own));e.U.rotation.z=(m===18?e.k*.38:m===8||m===10?-e.k*.26:-e.k*.05)*(1-.6*Math.max(0,own))});spark.value=1;
 
       // Mouth: the lips are part of her skin.
-      const talk=s.talk,o=m===7?(APPLE&&T0<950?.20+.42*Math.max(0,chew):.12+.14*Math.max(0,chew)):m===16?.62:m===17||m===18?0:Math.max(yawn,talk*(.55+.35*Math.sin(t*21)*Math.sin(t*13.7)),s.wide&&m!==21?.30:0,m===13?.6:0,m===4&&T0<40?.35*soft(0,38,T0):0,s.sleep?.07+.05*breath:0);mouth=near(mouth,o,20,dt);
-      const puff=spring("puff",m===17?1+.05*Math.sin(t*6):m===7?.22+.12*chew:m===4&&s.snout?.4:0,4,.45,dt);
+      const talk=s.talk,o=meal?(cyc>=118&&T0<790?.85*soft(118,146,cyc):T0>=850?.42*(1-soft(975,1000,T0)):Math.max(0,.16*chew,T0>=160&&cyc<5?.4:0)):m===16?.62:m===17||m===18?0:Math.max(yawn,talk*(.55+.35*Math.sin(t*21)*Math.sin(t*13.7)),s.wide&&m!==21?.30:0,m===13?.6:0,dance?.12+.4*nod+(whirl>0&&whirl<1?.45:0):0,m===4&&T0<40?.35*soft(0,38,T0):0,s.sleep?.07+.05*breath:0);mouth=near(mouth,o,20,dt);
+      const puff=spring("puff",m===17?1+.05*Math.sin(t*6):meal?.40*full+.08*chew:m===4&&s.snout?.4:0,4,.45,dt);
       shapes.open(clamp(mouth,0,1));shapes.puff(clamp(puff,0,1.08));shapes.smile(clamp(smile*(1-clamp(puff))));shapes.frown(spring("frown",m===18?1:m===10?.8:m===8?.55:0,3,.7,dt));
-      const lick=spring("lick",m===16?1:0,3.5,.5,dt);tongue.position.set(.0,1.29-HEAD.y-.105*mouth,1.36-HEAD.z-.06*mouth+.24*lick);tongue.rotation.set(.12+.55*lick,0,lick*Math.sin(t*5)*.06);tongue.scale.set((.6+.4*mouth)*(1-.08*lick),1,1+.18*lick);tongue.visible=mouth>.14&&m!==7;
-      {const left=m===7?clamp(T0/950):1,n=Math.min(4,Math.floor(left*5));apple.visible=m===7&&T0<950;APPLE.forEach((a,i)=>a.visible=i===n);const bite=Math.max(0,Math.sin(T0*.085));apple.position.set(.0,1.02-HEAD.y+.03*bite,2.0-HEAD.z-.07*bite);apple.rotation.set(.15+.1*bite,.35*Math.sin(T0*.01),.06*chew);apple.scale.setScalar(soft(0,18,T0)*(1-soft(925,950,T0))*.96+.001)}
+      const lips=meal&&T0>=850&&T0<975,lick=spring("lick",m===16?1:lips?.55:0,3.5,.5,dt);tongue.position.set(.0,1.29-HEAD.y-.105*mouth,1.36-HEAD.z-.06*mouth+.24*lick);tongue.rotation.set(.12+.55*lick,0,lick*Math.sin(t*5)*.06);if(lips){tongue.position.x=Math.sin((T0-850)*.1)*.13;tongue.rotation.x-=.35}else tongue.position.x=0;tongue.scale.set((.6+.4*mouth)*(1-.08*lick),1,1+.18*lick);tongue.visible=mouth>.14&&(!meal||lips);
+      {const n=Math.floor(T0/160);apple.visible=meal&&T0<800;APPLE.forEach((a,i)=>a.visible=i===Math.min(4,n));
+        // It comes up to meet her mouth, jerks as she bites, and sinks back while she chews.
+        const jerk=n>0?Math.exp(-cyc*.09)*Math.sin(cyc*.45):0;apple.position.set(.02*jerk,1.02-HEAD.y+.19*reachA+.012*Math.sin(t*2),2.0-HEAD.z-.09*reachA);apple.rotation.set(.15+.25*reachA+.2*jerk,.35*Math.sin(T0*.01),.10*jerk);apple.scale.setScalar(soft(0,22,T0)*(1+.10*Math.exp(-(((T0-24)/9)**2)))*.96+.001)}
       const c=s.light?0x18e07a:s.sleep?0x331122:s.dance?0xff9a2e:0xff3366;lit=near(lit,s.light?1:0,9,dt);lens.material.emissive.setHex(c);lens.material.color.setHex(c).multiplyScalar(.45);lens.material.emissiveIntensity=s.light?1.2+.35*Math.sin(t*7):s.sleep?.15:.75;shine.material.color.setHex(c);shine.material.opacity=(s.sleep?0:.12)+lit*(.55+.15*Math.sin(t*7));
       root.updateMatrixWorld(true);
     }

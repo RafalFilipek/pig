@@ -23,4 +23,6 @@ let t=0,phase=0,lastNose=null;for(let m=0;m<22;m++)for(let k=0;k<LEN[m];k+=3){t+
   pts('skull',q=>{if(!isFinite(q.x))throw Error('not a number '+at)});
   {const box=n=>{const b=new T.Box3();pts(n,q=>b.expandByPoint(q.clone().applyMatrix4(inv.copy(bone.body.matrixWorld).invert())));return b},b={};for(const n of['FL','FR','BL','BR'])b[n]=box('leg'+n);note('left leg into right',Math.max(b.FL.max.x-b.FR.min.x,b.BL.max.x-b.BR.min.x),at);
    const c=her.nose(new T.Vector3());if(lastNose)note('nose moves per 0.12 s',c.distanceTo(lastNose),at);lastNose=c}}
+// The clock may jump back or stand still; she must not fly apart.
+for(const d of[-3,0,-.5,.03,5,.03,.03]){t+=d;her.pose({mood:1,t:0,legs:80,snout:0,phase:0,gaze:{x:1,y:1},dark:0,hear:0,huh:9,talk:0},t,d)}{const b=new T.Box3();pts('skull',q=>b.expandByPoint(q));note('size after a clock jump',b.getSize(new T.Vector3()).length()>5?9:0,'clock')}
 let bad=0;for(const k in worst){const over=!k.startsWith('nose')&&worst[k][0]>.02;bad+=over;console.log(over?'BAD':'ok ',k,worst[k][0].toFixed(3),worst[k][1])}process.exit(bad?1:0);
