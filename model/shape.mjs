@@ -99,7 +99,7 @@ export function build(){
 
   for(const[k,S]of[[-1,'L'],[1,'R']]){
     // ---- ears: cupped leaves, thicker at the root, the tip bending forward
-    {const f=curve([[k*.62,2.64,.80],[k*.80,2.86,.79],[k*1.01,3.10,.83],[k*1.2,3.27,.95],[k*1.31,3.34,1.07]]),side=unit([k*-.30,.12,1]),w=t=>(.13+.215*Math.sin(Math.PI*(.12+.66*t)))*Math.sqrt(Math.max(.0002,1-t**5))*(1-.42*t*t),th=t=>.105-.055*t;
+    {const f=curve([[k*.62,2.64,.80],[k*.80,2.86,.79],[k*1.01,3.10,.83],[k*1.18,3.28,.89],[k*1.31,3.42,.97]]),side=unit([k*-.30,.12,1]),w=t=>(.13+.215*Math.sin(Math.PI*(.12+.66*t)))*Math.sqrt(Math.max(.0002,1-t**5))*(1-.42*t*t),th=t=>.105-.055*t;
      const ring=(v,a)=>{const t=1-(1-v)**1.8,o=f(t),[,U,V]=frame(f,t,side),x=Math.cos(a),y=Math.sin(a),W=w(t),cup=.30*W*soft(0,.35,t);return add(add(o,V,x*W),U,y*th(t)*Math.sqrt(Math.max(.0002,1-t**7))-(y>0?1:.55)*cup*(1-x*x)*(1+0*y)+cup*.45)};
      grow('head','ear'+S,HEAD,ring,{n:48,m:36,fil:7,flare:1.25,pull:.8,tint:(p,t,a,h)=>{const inn=soft(.12,.75,Math.sin(a))*soft(-.35,.12,t)*(1-soft(.9,1,t)*.5);return mix(mix(h,C.pink,soft(-1,0,t)),C.deep,inn*.72)},weight:chain('head',[[.08,'ear'+S],[.45,'ear'+S],[.85,'tip'+S]])})}
     // ---- legs with a cloven hoof
