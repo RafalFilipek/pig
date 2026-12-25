@@ -2,7 +2,7 @@ namespace pig
 
 /// What the pig is doing. Exactly one thing at a time.
 @repr(C, u32) @derive(Copy, Eq, Hash, Show)
-pub enum Mood { Idle, Walk, Dance, Sniff, Sneeze, Cuddle, Kiss, Eat, Beg, Asleep, Ouch, Hello, Listen, Joy }
+pub enum Mood { Idle, Walk, Dance, Sniff, Sneeze, Cuddle, Kiss, Eat, Beg, Asleep, Ouch, Hello, Listen, Joy, Jump, Flip, Tongue, Puff, Grump }
 
 /// What a pat on the back starts. The collar button switches it.
 @repr(C, u32) @derive(Copy, Eq, Hash, Show)
@@ -17,6 +17,9 @@ pub struct Tempo {
     /// Holding the nose this long earns a kiss.
     pub kiss: u32,
     pub eat: u32,
+    pub jump: u32, pub flip: u32,
+    /// How long she holds a funny face.
+    pub face: u32,
     /// After hearing her name the pig waits this long for a command.
     pub listen: u32,
     /// The camera stays on this long after every game.
@@ -33,8 +36,8 @@ pub struct Tempo {
     pub light_sleep: bool,
 }
 
-pub const HOME: Tempo = Tempo { walk: 800, dance: 1200, sneeze: 300, kiss: 200, eat: 1000, listen: 500, look: 500, voice: 100, gesture: 120, alone: 2000, beg: 2400, snore: 6000, light_sleep: false }
-pub const SHOP: Tempo = Tempo { walk: 300, dance: 400, sneeze: 150, kiss: 100, eat: 300, listen: 300, look: 100, voice: 100, gesture: 120, alone: 100, beg: 1, snore: 1, light_sleep: true }
+pub const HOME: Tempo = Tempo { walk: 800, dance: 1200, sneeze: 300, kiss: 200, eat: 1000, jump: 160, flip: 170, face: 250, listen: 500, look: 500, voice: 100, gesture: 120, alone: 2000, beg: 2400, snore: 6000, light_sleep: false }
+pub const SHOP: Tempo = Tempo { walk: 300, dance: 400, sneeze: 150, kiss: 100, eat: 300, jump: 160, flip: 170, face: 200, listen: 300, look: 100, voice: 100, gesture: 120, alone: 100, beg: 1, snore: 1, light_sleep: true }
 
 @repr(C) @derive(Copy, Eq, Hash, Show)
 pub struct Brain {
@@ -62,13 +65,26 @@ pub fn Brain.looks(b: Brain, tempo: Tempo) -> bool {
     match b.mood { .Idle => b.t < tempo.look, .Beg | .Listen => true, _ => false }
 }
 
+/// Whether the leg motor may run at all.
+pub fn Mood.on_legs(m: Mood) -> bool { m is .Walk | .Dance | .Jump | .Flip }
+
+/// What a command starts. There is no chance inside the pig, so which face she makes is decided
+/// by the time, in hundredths of a second, that the person took between the name and the command.
+priv fn Word.command(w: Word, waited: u32) -> Option<Mood> {
+    match w {
+        .Dance => .Some(.Dance), .Come => .Some(.Walk), .Jump => .Some(.Jump), .Flip => .Some(.Flip), .Eat => .Some(.Eat),
+        .Face => .Some(if waited % 3 == 0 { .Tongue } else if waited % 3 == 1 { .Puff } else { .Grump }),
+        .None | .Dendi => .None,
+    }
+}
+
 /// Ticks between two pleas: it asks nicely, then complains twice as often.
 pub fn Brain.beg_every(b: Brain, tempo: Tempo) -> u32 { if b.t < tempo.beg / 2 { 600 } else { 300 } }
 
 /// One tick of behaviour. Earlier rules win: safety, collar button, bottle, nose, back, words, face, time.
 pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
     let gait = b.gait
-    let moving = b.mood is .Walk | .Dance
+    let moving = b.mood.on_legs()
     let asleep = b.mood is .Asleep
     let pressed = s.button && !b.was.button
     let fed = s.mouth && !b.was.mouth
@@ -94,8 +110,7 @@ pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
         if free && neared { .Some(.Sniff) }
         else if patted && !moving && !(b.mood is .Eat) { .Some(if gait is .Walk { .Walk } else { .Dance }) }
         // A command counts only after the name, so a chat or a television cannot start the legs.
-        else if b.mood is .Listen && heard is .Dance { .Some(.Dance) }
-        else if b.mood is .Listen && heard is .Come { .Some(.Walk) }
+        else if b.mood is .Listen && heard.command(b.t) is .Some(m) { .Some(m) }
         else if free && !(b.mood is .Listen) && heard is .Dendi { .Some(.Listen) }
         else if free && !(b.mood is .Listen) && met { .Some(.Joy) }
         else {
@@ -107,7 +122,11 @@ pub fn Brain.next(b: Brain, s: Senses, tempo: Tempo) -> Brain {
                 .Dance => b.after(tempo.dance, .Idle),
                 .Sniff => if !s.near { .Some(.Idle) } else { b.after(tempo.sneeze, .Sneeze) },
                 .Cuddle => if !s.touch { .Some(.Idle) } else { b.after(tempo.kiss, .Kiss) },
-                .Eat => if !s.mouth { .Some(.Idle) } else { b.after(tempo.eat, .Idle) },
+                // A meal from the bottle ends with the bottle; one she was called to, by itself.
+                .Eat => if b.was.mouth && !s.mouth { .Some(.Idle) } else { b.after(tempo.eat, .Idle) },
+                .Jump => b.after(tempo.jump, .Idle),
+                .Flip => b.after(tempo.flip, .Idle),
+                .Tongue | .Puff | .Grump => b.after(tempo.face, .Idle),
                 .Sneeze | .Kiss | .Hello | .Joy | .Ouch => b.after(tempo.gesture, .Idle),
                 .Asleep => .None,
             }

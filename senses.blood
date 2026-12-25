@@ -11,7 +11,7 @@ pub const GONE: u32 = 300
 
 /// What the pig understands. The recognizer reports a word for one tick.
 @repr(C, u32) @derive(Copy, Eq, Hash, Show)
-pub enum Word { None, Dendi, Dance, Come }
+pub enum Word { None, Dendi, Dance, Come, Jump, Flip, Face, Eat }
 
 /// What the pig feels. One nose electrode gives two levels: a hand close to it, and a hand on it.
 @repr(C) @derive(Copy, Eq, Hash, Show)
@@ -28,13 +28,15 @@ pub struct Senses {
 }
 
 /// The wire format of one reading: bit 0 back, 1 near, 2 touch, 3 mouth, 4 button, 5 stall,
-/// 7 face, 8-9 word. Bit 6 is the TRY-ME position of the belly switch and is not a sense.
+/// 7 face, 8-10 word. Bit 6 is the TRY-ME position of the belly switch and is not a sense.
 pub fn Senses.from_bits(w: u32) -> Senses {
-    Senses { back: w & 1 != 0, near: w & 2 != 0, touch: w & 4 != 0, mouth: w & 8 != 0, button: w & 16 != 0, stall: w & 32 != 0, seen: w & 128 != 0, word: Word.from_code(w >> 8 & 3) }
+    Senses { back: w & 1 != 0, near: w & 2 != 0, touch: w & 4 != 0, mouth: w & 8 != 0, button: w & 16 != 0, stall: w & 32 != 0, seen: w & 128 != 0, word: Word.from_code(w >> 8 & 7) }
 }
 
 pub fn Word.from_code(c: u32) -> Word {
-    if c == 1 { .Dendi } else if c == 2 { .Dance } else if c == 3 { .Come } else { .None }
+    if c == 1 { .Dendi } else if c == 2 { .Dance } else if c == 3 { .Come }
+    else if c == 4 { .Jump } else if c == 5 { .Flip } else if c == 6 { .Face } else if c == 7 { .Eat }
+    else { .None }
 }
 
 /// A debounced input: the level we believe, and how long the reading has disagreed with it.

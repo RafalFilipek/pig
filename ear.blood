@@ -20,9 +20,13 @@ const SHORTEST: u64 = 24
 const LEAD: u64 = 8
 /// This much silence ends a word.
 const PAUSE: u64 = 22
-/// Learned examples: three words from each of two people, three times.
-pub const EXAMPLES: u64 = 18
+/// How many words she can learn: her name and six commands.
+pub const WORDS: u64 = 7
 const EACH: u64 = 3
+/// Learned examples: every word from each of two people, three times.
+pub const EXAMPLES: u64 = 42
+/// Ways of saying a word: one for each word and person.
+const WAYS: u64 = 14
 
 @repr(C)
 pub struct Voice { pub word: u32, pub who: u32, pub len: u32, pub marks: [f32; 1560] }
@@ -30,7 +34,7 @@ pub struct Voice { pub word: u32, pub who: u32, pub len: u32, pub marks: [f32; 1
 /// Starts as all zeros.
 @repr(C)
 pub struct Ear {
-    pub known: [Voice; 18],
+    pub known: [Voice; 42],
     /// The word in progress and the last whole one.
     pub now: Voice,
     pub last: Voice,
@@ -75,7 +79,7 @@ pub fn Ear.hear(mut e: Ear, sound: [f32]) -> Heard {
     heard
 }
 
-/// Remembers the last word as example `nth` (0 to 2) of `word` (1 to 3), said by person `who` (0 or 1).
+/// Remembers the last word as example `nth` (0 to 2) of `word` (1 to 7), said by person `who` (0 or 1).
 pub fn Ear.learn(mut e: Ear, word: u32, who: u32, nth: u32) {
     let at = who.to_u64() * EXAMPLES / 2 + (word.to_u64() - 1) * EACH + nth.to_u64()
     copy(e.last, mut e.known[at])
@@ -233,19 +237,19 @@ priv fn Ear.recall(mut e: Ear) -> Heard {
         for i in 0..n { e.last.marks[i * MARKS + c] -= mean }
     }
     // Each person's way of saying a word stands on its own; words compete across people.
-    let best: [f32; 6] = [FAR, FAR, FAR, FAR, FAR, FAR]
+    let best: [f32; 14] = [FAR; 14]
     for k in 0..EXAMPLES {
         if e.known[k].len == 0 { continue }
         let way = k / EACH
         best[way] = std.num.min(best[way], distance(e.last, e.known[k], mut e.above, mut e.row))
     }
     let way: u64 = 0
-    for w in 1..6 { if best[w] < best[way] { way = w } }
+    for w in 1..WAYS { if best[w] < best[way] { way = w } }
     let rival = FAR
-    for w in 0..6 { if w % 3 != way % 3 { rival = std.num.min(rival, best[w]) } }
+    for w in 0..WAYS { if w % WORDS != way % WORDS { rival = std.num.min(rival, best[w]) } }
     e.score = best[way]
     e.limit = e.spread(way)
-    if best[way] < e.limit && best[way] * CLEAR < rival { .Known { word: (way % 3 + 1).to_u32() } } else { .Stranger }
+    if best[way] < e.limit && best[way] * CLEAR < rival { .Known { word: (way % WORDS + 1).to_u32() } } else { .Stranger }
 }
 
 /// A band this much weaker than the strongest one is as good as silent.

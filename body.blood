@@ -2,13 +2,14 @@ namespace pig
 
 /// Sounds. The player starts the named clip at once, cutting off the one before.
 @derive(Copy, Eq, Hash, Show)
-pub enum Clip { None, Hush, Oink, Whine, Snore, Sniff, Sneeze, Purr, Kiss, Slurp, Music, Ouch, WalkMode, DanceMode, Joy }
+pub enum Clip { None, Hush, Oink, Whine, Snore, Sniff, Sneeze, Purr, Kiss, Slurp, Music, Ouch, WalkMode, DanceMode, Joy, Jump, Flip, Face }
 
 /// The number the sound chip knows a clip by.
 pub fn Clip.code(c: Clip) -> u32 {
     match c {
         .None => 0, .Hush => 1, .Oink => 2, .Whine => 3, .Snore => 4, .Sniff => 5, .Sneeze => 6,
         .Purr => 7, .Kiss => 8, .Slurp => 9, .Music => 10, .Ouch => 11, .WalkMode => 12, .DanceMode => 13, .Joy => 14,
+        .Jump => 15, .Flip => 16, .Face => 17,
     }
 }
 
@@ -65,9 +66,16 @@ priv fn Brain.moves(b: Brain, tempo: Tempo) -> Act {
         .Ouch => Act { clip: cue(t == 0, .Ouch) },
         .Listen => Act { clip: cue(t == 0, .Hush) },
         .Joy => Act { snout: wiggle(t, 16, 80), clip: cue(t == 0, .Joy) },
+        // One push of the legs, then nothing: the rest of the jump is flight and landing.
+        .Jump => Act { legs: push(t, 20), clip: cue(t == 0, .Jump) },
+        .Flip => Act { legs: push(t, 35), clip: cue(t == 0, .Flip) },
+        .Tongue | .Puff | .Grump => Act { snout: if t < 40 { wiggle(t, 10, 60) } else { 0 }, clip: cue(t == 0, .Face) },
         .Hello => Act { snout: wiggle(t, 20, 60), clip: cue(t == 0, if b.gait is .Walk { .WalkMode } else { .DanceMode }) },
     }
 }
+
+/// Full power for `until` ticks, reached as fast as the motor may speed up.
+priv fn push(t: u32, until: u32) -> i32 { if t < until { std.num.min((t * LEGS_SLEW.to_u32()).to_i32(), LEGS_MAX) } else { 0 } }
 
 priv fn cue(now: bool, c: Clip) -> Clip { if now { c } else { .None } }
 

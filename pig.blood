@@ -29,6 +29,7 @@ pub fn pig_mood(p: Pig) -> u32 {
     let mood: u32 = match p.brain.mood {
         .Idle => 0, .Walk => 1, .Dance => 2, .Sniff => 3, .Sneeze => 4, .Cuddle => 5, .Kiss => 6,
         .Eat => 7, .Beg => 8, .Asleep => 9, .Ouch => 10, .Hello => 11, .Listen => 12, .Joy => 13,
+        .Jump => 14, .Flip => 15, .Tongue => 16, .Puff => 17, .Grump => 18,
     }
     mood | (if p.brain.gait is .Dance { 256 } else { 0 }) | (p.brain.t << 16)
 }

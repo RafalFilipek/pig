@@ -115,6 +115,75 @@ test "words: a command without the name does nothing, the name alone makes her h
     assert hold(mut p, NOTHING, 700).moods == [Mood.Listen, Mood.Joy, Mood.Idle]
 }
 
+/// A pig that has heard her name and then, `wait` ticks later, a command.
+priv fn told(word: Word, wait: u32) -> Pig {
+    let p = Pig {}
+    say(mut p, .Dendi)
+    let _ = hold(mut p, NOTHING, wait)
+    say(mut p, word)
+    p
+}
+
+test "words: jump and somersault, once each, on her own legs" {
+    for (word, mood, clip) in [(Word.Jump, Mood.Jump, Clip.Jump), (Word.Flip, Mood.Flip, Clip.Flip)] {
+        let p = told(word, 60)
+        assert p.brain.mood == mood && p.brain.act(HOME).clip == clip
+        assert hold(mut p, NOTHING, 10).last.legs > 0
+        let s = hold(mut p, NOTHING, 400)
+        assert s.moods == [mood, Mood.Idle] && s.last.legs == 0
+    }
+}
+
+test "words: blocked legs stop a jump and a somersault within 30 ms" {
+    for word in [Word.Jump, Word.Flip] {
+        let p = told(word, 60)
+        let _ = hold(mut p, NOTHING, 5)
+        assert hold(mut p, Senses { stall: true }, SURE).last.legs == 0
+        assert p.brain.mood == .Ouch
+    }
+}
+
+test "words: a funny face, one of three, chosen by the moment" {
+    let met: Vec<Mood> = []
+    for wait: u32 in 60..63 {
+        let p = told(.Face, wait)
+        assert p.brain.mood is .Tongue | .Puff | .Grump
+        if !met.contains(p.brain.mood) { met.push(p.brain.mood) }
+        assert p.brain.act(HOME).legs == 0
+        let _ = hold(mut p, NOTHING, 300)
+        assert p.brain.mood == .Idle
+    }
+    assert met.len() == 3
+}
+
+test "words: called to eat, she eats without a bottle and finishes by herself" {
+    let p = told(.Eat, 60)
+    let s = hold(mut p, NOTHING, 1100)
+    assert s.moods == [Mood.Eat, Mood.Idle] && s.clips.contains(Clip.Slurp)
+}
+
+test "words: no new command works without the name, nor during another trick" {
+    for word in [Word.Jump, Word.Flip, Word.Face, Word.Eat] {
+        let p = Pig {}
+        say(mut p, word)
+        assert p.brain.mood == .Idle
+        for busy in [Word.Dance, Word.Come, Word.Jump, Word.Flip, Word.Face, Word.Eat] {
+            let q = told(busy, 60)
+            let doing = q.brain.mood
+            assert !q.brain.act(HOME).ears
+            say(mut q, .Dendi)
+            let _ = hold(mut q, NOTHING, 3)
+            say(mut q, word)
+            assert q.brain.mood == doing
+        }
+    }
+}
+
+test "the wire: every word has its own number" {
+    let words = [Word.None, Word.Dendi, Word.Dance, Word.Come, Word.Jump, Word.Flip, Word.Face, Word.Eat]
+    for i in 0..words.len() { assert Senses.from_bits(i.to_u32() << 8).word == words[i] }
+}
+
 test "words: she does not hear over her own music, legs or snoring" {
     let p = Pig {}
     let _ = hold(mut p, BACK, 100)
