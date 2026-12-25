@@ -47,8 +47,10 @@ Interfejs jest dla dziecka, które nie czyta: duże przyciski z obrazkami, a ust
 | Plik | Co robi |
 |---|---|
 | `app.js` | udaje sprzęt: czas, mikrofon, kamera, dotyk, lekcja słów |
-| `dendi.js` | sama Dendi: kształt, stawy i wygląd każdego nastroju; nowy model podmienia tylko ten plik |
-| `dendi3d.js` | świat wokół niej, światło, kamera i biała rękawiczka |
+| `dendi.js`, `dendi.glb` | sama Dendi: model ze stawami i jej ruch w każdym nastroju; model powstaje w `model/` (Blender przez Baku), a `model/check.mjs` sprawdza, czy nic przez nic nie przenika |
+| `dendi3d.js` | składa obraz: miejsce, Dendi, kamera, rękawiczka, znaczki; sam upraszcza grafikę na wolnym urządzeniu |
+| `scene.js`, `land.js` | światło, niebo i łąka; domek, staw, pola i drzewa |
+| `glove.js` | biała rękawiczka, która zgina się razem z dłonią |
 | `surprises.js`, `clay.js` | scenki niespodzianek i materiał plasteliny |
 | `voice.js`, `sound.js` | odtwarzanie nagrań z `clips/` i próbek z `sound.blood` (liczy je osobny wątek) |
 | `pics.js` | obrazki na przyciskach |
@@ -92,3 +94,10 @@ Cztery celowo zepsute wersje mózgu (`NoMemory`, `NoStall`, `NoName`, `Busy`) mu
 - Po zablokowaniu nóżek trzeba klepnąć jeszcze raz.
 - Przycisk na obroży śpiącą świnkę tylko budzi, a trybu nie zmienia.
 - W trybie TRY ME wszystko trwa krócej, a budzi każdy dotyk.
+
+## Cudze części
+
+- three.js 0.160.0 (MIT) i krój Baloo 2 (SIL Open Font License) strona pobiera z sieci.
+- `web/hand/`: MediaPipe Hands (Apache 2.0), opis w `web/hand/README.txt`.
+- `data/facefinder`: PICO (MIT), licencja w `data/facefinder.txt`.
+- `web/clips/`: głos syntetyczny z ElevenLabs. Nie jest objęty licencjami powyżej.
