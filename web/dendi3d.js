@@ -57,8 +57,10 @@ window.Dendi3D=function(canvas,skin){
       ray.set(cam.position,wrist.copy(knots[0]).sub(cam.position).normalize());const u=ray.intersectObjects(touch,false)[0];
       lift+=((u?Math.max(0,u.point.z+.2-knots[0].z):0)-lift)*soft;for(const m of knots)m.z+=lift;
       const v=i=>knots[i].clone().sub(knots[0]),back=v(5).cross(v(17)).normalize().multiplyScalar(marks.right?-1:1);skinned.bend(knots,back,marks.right);
+      // What is under the glove itself, which trails a little behind the hand: arriving in one quick move is not a stroke.
+      ray.set(cam.position,wrist.copy(palmAt).sub(cam.position).normalize());const on=ray.intersectObjects(touch,false)[0];
       const nose=her.nose(new T.Vector3());
-      return{s:q?q.object.userData.s:0,nose:Math.hypot(nose.x-palmAt.x,nose.y-palmAt.y),at:palmAt,back:back.z,x:nx,y:ny};
+      return{s:on?on.object.userData.s:0,nose:Math.hypot(nose.x-palmAt.x,nose.y-palmAt.y),at:palmAt,back:back.z,x:nx,y:ny};
     },
     draw(s){ // s: mood, legs, snout, phase, light, sleep, bottle, gaze{x,y}, talk 0..1, listen
       size();const t=performance.now()/1000;pace(t*1000);const dt=Math.min(.05,t-last);last=t;const k=calm?.35:1;
