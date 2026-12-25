@@ -16,13 +16,8 @@ window.Dendi3D=function(canvas,skin){
   const puff=(c,n=1,x=0,y=2.4,z=2,spread=n>1?1.6:.3)=>{if(calm)n=Math.min(n,3);for(let i=0;i<n;i++){const s=new T.Sprite(new T.SpriteMaterial({map:pic(c),transparent:true,depthTest:false}));s.position.set(x+(Math.random()-.5)*spread,y+Math.random()*.4,z);s.userData={v:.6+Math.random()*.6,t:0,w:Math.random()*6};s.scale.setScalar(.01);scene.add(s);signs.push(s)}};
 
   // A white glove that follows the hand in front of the camera.
-  const glove=new T.Group(),cloth=new T.MeshPhysicalMaterial({color:0xffffff,roughness:.6,sheen:.6,envMapIntensity:.5}),BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17],[1,5]];
-  const knots=[...Array(21)].map((_,i)=>{const m=new T.Mesh(new T.SphereGeometry(1,16,12),cloth);m.castShadow=true;m.scale.setScalar(i===0?.19:i%4===0?.115:i>4&&i%4===1?.15:.12);glove.add(m);return m});
-  const rods=BONES.map(([a,b])=>{const palm=a===0||b-a===4,m=new T.Mesh(new T.CylinderGeometry(palm?.16:.118,palm?.19:.122,1,14),cloth);m.castShadow=true;glove.add(m);return[m,knots[a],knots[b]]});
-  const cuff=new T.Mesh(new T.TorusGeometry(.2,.075,12,28),new T.MeshPhysicalMaterial({color:0xd3204f,roughness:.35,clearcoat:.6}));glove.add(cuff);
-  // Three seams mark the back of the hand.
-  const seams=[5,9,13].map(i=>{const m=new T.Mesh(new T.CapsuleGeometry(.022,.2,4,8),new T.MeshStandardMaterial({color:0x5a1c30}));glove.add(m);return[m,i]});
-  glove.visible=false;scene.add(glove);let palmWhen=0;const palmAt=new T.Vector3(),Y=new T.Vector3(0,1,0);
+  const skinned=Glove(T),glove=skinned.root,knots=[...Array(21)].map(()=>new T.Vector3());
+  glove.visible=false;scene.add(glove);let palmWhen=0,lift=0;const wrist=new T.Vector3();const palmAt=new T.Vector3();
   let w=0,h=0,dark=0,last=0,slide=0,strip=0,glow=0,back=0,stand=0,gfx="auto",slow=0,frames=0,seen=0;const top=new T.Vector3();
   // The picture gets lighter by itself when a device cannot keep up: 90 frames in a row at under 40 a second.
   const lighter=on=>{r.setPixelRatio(Math.min(devicePixelRatio||1,on?1.25:2));place.lighter(on);w=h=0};
@@ -53,15 +48,15 @@ window.Dendi3D=function(canvas,skin){
       const nx=T.MathUtils.clamp((cx*2-1)*1.45,-1.1,1.1),ny=T.MathUtils.clamp((1-cy*2)*1.45,-1.1,1.1);
       ray.setFromCamera(new T.Vector2(nx,ny),cam);const q=ray.intersectObjects(touch,false)[0];
       const z=q?q.point.z+.42:1.4,k=(z-ray.ray.origin.z)/ray.ray.direction.z,to=ray.ray.origin.clone().addScaledVector(ray.ray.direction,k);
-      const at=performance.now();if(!glove.visible)palmAt.copy(to);else palmAt.lerp(to,1-Math.exp((palmWhen-at)/24));palmWhen=at;glove.visible=true;
+      const at=performance.now(),soft=glove.visible?1-Math.exp((palmWhen-at)/24):1;palmAt.lerp(to,soft);palmWhen=at;glove.visible=true;
       const span=Math.hypot((marks[9].x-marks[0].x)*marks.aspect,marks[9].y-marks[0].y,(marks[9].z-marks[0].z)*marks.aspect)||.1,size=.62/span;
-      knots.forEach((m,i)=>m.position.set(palmAt.x+(marks[i].x-cx)*marks.aspect*size,palmAt.y-(marks[i].y-cy)*size,0));
+      knots.forEach((m,i)=>m.set(palmAt.x+(marks[i].x-cx)*marks.aspect*size,palmAt.y-(marks[i].y-cy)*size,0));
       // Through the glass, not in a mirror: what is closer to the camera is closer to Dendi.
-      const deep=q?q.point.z+.14:-9;knots.forEach((m,i)=>{m.position.z=Math.max(deep,palmAt.z+marks[i].z*marks.aspect*size*.8)});
-      for(const[m,a,b]of rods){const d=b.position.clone().sub(a.position),l=d.length()||.001;m.position.copy(a.position).addScaledVector(d,.5);m.scale.y=l;m.quaternion.setFromUnitVectors(Y,d.divideScalar(l))}
-      const v=i=>knots[i].position.clone().sub(knots[0].position),back=v(5).cross(v(17)).normalize().multiplyScalar(marks.right?-1:1);
-      for(const[m,i]of seams){const a=knots[0].position,b=knots[i].position.clone().add(knots[i+4].position).multiplyScalar(.5);m.position.copy(a).lerp(b,.68).addScaledVector(back,.165);m.quaternion.setFromUnitVectors(Y,b.sub(a).normalize())}
-      cuff.position.copy(knots[0].position);cuff.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),knots[9].position.clone().sub(knots[0].position).normalize());
+      const deep=q?q.point.z+.14:-9;knots.forEach((m,i)=>{m.z=Math.max(deep,palmAt.z+marks[i].z*marks.aspect*size*.8)});
+      // The cuff must not sink into her forehead: the whole glove comes nearer when something is under the wrist.
+      ray.set(cam.position,wrist.copy(knots[0]).sub(cam.position).normalize());const u=ray.intersectObjects(touch,false)[0];
+      lift+=((u?Math.max(0,u.point.z+.2-knots[0].z):0)-lift)*soft;for(const m of knots)m.z+=lift;
+      const v=i=>knots[i].clone().sub(knots[0]),back=v(5).cross(v(17)).normalize().multiplyScalar(marks.right?-1:1);skinned.bend(knots,back,marks.right);
       const nose=her.nose(new T.Vector3());
       return{s:q?q.object.userData.s:0,nose:Math.hypot(nose.x-palmAt.x,nose.y-palmAt.y),at:palmAt,back:back.z,x:nx,y:ny};
     },
@@ -73,7 +68,7 @@ window.Dendi3D=function(canvas,skin){
       back=near(back,m===15?.8:m===14?.4:0,4,dt);{const slim=Math.max(0,1.25-cam.aspect);const b=calm?0:1;cam.position.set(Math.sin(t*.31)*.05*b,2.35+back*.3+Math.sin(t*.47)*.025*b,cam.userData.far+back*(1.6+slim*6));cam.lookAt(0,1.72+back*.35,0);
         // During a lesson the sheet covers the lower part, so the picture slides until her face is in what is left.
         slide=near(slide,s.strip?1:0,6,dt);if(slide>.01){if(s.strip)strip=s.strip;cam.updateMatrixWorld();cam.clearViewOffset();const y=(1-spot.set(0,2.18,.8).project(cam).y)/2*h,zoom=Math.min(1,strip/(h*.62)),z=1+(zoom-1)*slide;cam.setViewOffset(w,h,(w-w/z)/2,y-(strip/2/z)*slide-y*(1-slide),w/z,h/z)}else if(cam.view)cam.clearViewOffset()}
-      s.dark=dark;her.pose(s,t,dt);{const y=her.crown(top).y;if(!stand)stand=y;place.tick({t,dt,dark,phase:s.phase,lift:m===15?.8:(y-stand)*1.4})}glow=near(glow,s.wide&&m!==21?1:0,5,dt);halo.material.opacity=glow*.85;
+      s.dark=dark;her.pose(s,t,dt);{const y=her.crown(top).y;if(!stand)stand=y;place.tick({t,dt,dark,phase:s.phase,lift:her.lift?her.lift():m===15?.8:(y-stand)*1.4})}glow=near(glow,s.wide&&m!==21?1:0,5,dt);halo.material.opacity=glow*.85;
       
       for(let i=signs.length;i--;){const q=signs[i],u=q.userData;u.t+=dt;q.position.y+=u.v*dt;q.position.x+=Math.sin(u.t*3+u.w)*dt*.3;q.scale.setScalar(Math.min(1,u.t*6)*.5);q.material.opacity=Math.min(1,(2-u.t)*1.5);if(u.t>2){scene.remove(q);q.material.dispose();signs.splice(i,1)}}
       r.render(scene,cam);
