@@ -2,13 +2,13 @@ namespace pig
 
 /// Sounds. The player starts the named clip at once, cutting off the one before.
 @derive(Copy, Eq, Hash, Show)
-pub enum Clip { None, Hush, Oink, Whine, Snore, Sniff, Sneeze, Purr, Kiss, Slurp, Music, Ouch, WalkMode, DanceMode }
+pub enum Clip { None, Hush, Oink, Whine, Snore, Sniff, Sneeze, Purr, Kiss, Slurp, Music, Ouch, WalkMode, DanceMode, Joy }
 
 /// The number the sound chip knows a clip by.
 pub fn Clip.code(c: Clip) -> u32 {
     match c {
         .None => 0, .Hush => 1, .Oink => 2, .Whine => 3, .Snore => 4, .Sniff => 5, .Sneeze => 6,
-        .Purr => 7, .Kiss => 8, .Slurp => 9, .Music => 10, .Ouch => 11, .WalkMode => 12, .DanceMode => 13,
+        .Purr => 7, .Kiss => 8, .Slurp => 9, .Music => 10, .Ouch => 11, .WalkMode => 12, .DanceMode => 13, .Joy => 14,
     }
 }
 
@@ -22,6 +22,11 @@ pub struct Act {
     pub clip: Clip = Clip.None,
     /// The pig is deep asleep: cut the power until the collar button. Never in the shop, where a touch must wake her.
     pub power_off: bool = false,
+    /// Microphone and camera wanted; the hardware may cut their power otherwise.
+    pub ears: bool = false,
+    pub eyes: bool = false,
+    /// The collar light: she heard her name and waits. Silent, so that it does not cover the command.
+    pub light: bool = false,
 }
 
 pub const LEGS_MAX: i32 = 60
@@ -30,6 +35,10 @@ pub const LEGS_SLEW: i32 = 6
 
 /// The choreography: a pure function of the mood and the time in it.
 pub fn Brain.act(b: Brain, tempo: Tempo) -> Act {
+    Act { ears: b.listens(tempo), eyes: b.looks(tempo), light: b.mood is .Listen, ..b.moves(tempo) }
+}
+
+priv fn Brain.moves(b: Brain, tempo: Tempo) -> Act {
     let t = b.t
     match b.mood {
         .Idle => Act { clip: cue(t == 0, .Hush) },
@@ -46,8 +55,7 @@ pub fn Brain.act(b: Brain, tempo: Tempo) -> Act {
         .Kiss => Act { snout: if t < 30 { 80 } else { 0 }, clip: cue(t == 0, .Kiss) },
         .Eat => Act { snout: wiggle(t, 40, 80), clip: cue(t % 160 == 0, .Slurp) },
         .Beg => {
-            // It asks nicely, then complains.
-            let every: u32 = if t < tempo.beg / 2 { 600 } else { 300 }
+            let every = b.beg_every(tempo)
             Act { snout: if t % every < 60 { wiggle(t, 20, 60) } else { 0 }, clip: cue(t % every == 0, if every == 600 { .Oink } else { .Whine }) }
         }
         .Asleep => {
@@ -55,6 +63,8 @@ pub fn Brain.act(b: Brain, tempo: Tempo) -> Act {
             Act { clip: if done { .Hush } else { cue(t % 400 == 100, .Snore) }, power_off: done && !tempo.light_sleep }
         }
         .Ouch => Act { clip: cue(t == 0, .Ouch) },
+        .Listen => Act { clip: cue(t == 0, .Hush) },
+        .Joy => Act { snout: wiggle(t, 16, 80), clip: cue(t == 0, .Joy) },
         .Hello => Act { snout: wiggle(t, 20, 60), clip: cue(t == 0, if b.gait is .Walk { .WalkMode } else { .DanceMode }) },
     }
 }

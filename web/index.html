@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><title>Symulator świnki</title>
-<meta name="claude:search" content="Symulator interaktywnej zabawki-świnki. Klepiesz ją po grzbiecie, karmisz butelką, dotykasz noska, a sterownik napisany w Blood i skompilowany do WebAssembly porusza nóżkami, noskiem i wybiera dźwięki. Różowa scena z rysunkową świnką, przyciski czujników i wykres silników.">
+<meta name="claude:search" content="Symulator interaktywnej zabawki-świnki. Klepiesz ją po grzbiecie, karmisz butelką, dotykasz noska, mówisz do niej i pokazujesz jej twarz, a sterownik napisany w Blood i skompilowany do WebAssembly porusza nóżkami, noskiem i wybiera dźwięki. Różowa scena z rysunkową świnką, przyciski czujników i wykres silników.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap">
 <style>
@@ -19,7 +19,7 @@ body{background:var(--bg);color:var(--ink);font:500 17px/1.45 'Baloo 2',system-u
 #pig [data-s]{cursor:pointer}#off{transition:opacity .4s}
 </style>
 <section id="stage"><div class="in"><h1 id="mood">Świnka</h1><p id="say" aria-live="polite">Poklep ją po grzbiecie.</p>
-<svg id="pig" viewBox="0 0 640 380" role="img" aria-label="Świnka z zaznaczonymi czujnikami">
+<svg id="pig" viewBox="0 0 740 380" role="img" aria-label="Świnka z zaznaczonymi czujnikami">
 <g id="marks" fill="#fff" opacity=".45"></g>
 <ellipse cx="310" cy="342" rx="190" ry="14" fill="#3a0d1f" opacity=".22"/>
 <g id="all">
@@ -42,26 +42,29 @@ body{background:var(--bg);color:var(--ink);font:500 17px/1.45 'Baloo 2',system-u
  <path d="M352 108q-28 82 34 164" fill="none" stroke="#b3123f" stroke-width="17" stroke-linecap="round"/>
  <g data-s="16"><circle cx="353" cy="206" r="26" fill="transparent"/><circle cx="353" cy="206" r="16" fill="#fff"/><circle id="led" cx="353" cy="206" r="9" fill="#b3123f"/></g>
 </g>
+<g id="kid"><path d="M600 380q0-92 86-92t86 92z" fill="#3f6fb5"/><circle cx="686" cy="214" r="66" fill="#ffd9b8"/><path d="M618 214q-6-82 68-82 74 0 70 70-40-6-62-34-26 40-76 46z" fill="#7a4a2b"/><circle cx="660" cy="222" r="6" fill="#3a0d1f"/><circle cx="704" cy="222" r="6" fill="#3a0d1f"/><path d="M662 246q20 18 40 0" fill="none" stroke="#3a0d1f" stroke-width="5" stroke-linecap="round"/></g>
 <text id="fx" x="560" y="70" font-size="34" font-weight="700" fill="var(--ink)" text-anchor="middle"></text>
 </svg></div></section>
 <style>
-#keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding-block:18px 8px}
+#keys,#talk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding-block:18px 8px}#talk{padding-top:8px}#senses{margin:4px 0;font-weight:700}#mic[hidden]{display:none}
 button{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:14px;min-height:52px;padding:8px 14px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button.on,button[aria-pressed=true]{background:var(--hot);color:var(--bg)}
 .row{display:flex;flex-wrap:wrap;gap:8px 22px;padding-block:8px}.set{display:flex;gap:4px;align-items:center}.set button{min-height:44px}
 #trace{display:block;width:100%;height:150px}.k{margin:14px 0 2px;font-weight:700;font-size:20px}small{font-size:15px}
 </style>
-<main class="in"><div id="keys"></div><small>Przytrzymaj przycisk albo dotknij świnki. Kichnięcie wymaga 3 s z ręką przy nosku, buziak 2 s dotyku.</small>
+<main class="in"><div id="keys"></div><p class="k">Powiedz i pokaż</p><div id="talk"></div><p id="senses"></p>
+<small id="hint">Polecenie działa do 5 s po imieniu.</small>
+<p class="k">Reszta</p><small>Przytrzymaj przycisk albo dotknij świnki. Kichnięcie wymaga 3 s z ręką przy nosku, buziak 2 s dotyku.</small>
 <div class="row"><div class="set" id="power" role="group" aria-label="Przełącznik na brzuchu"></div><div class="set" id="speed" role="group" aria-label="Tempo czasu"></div><div class="set"><button id="sound" aria-pressed="true">Dźwięk</button></div></div>
 <p class="k">Co dostają silniki</p><canvas id="trace" role="img" aria-label="Moc silnika nóżek i noska z ostatnich 8 sekund"></canvas>
 <p><small>Decyzje podejmuje sterownik napisany w Blood, w tym samym pliku WebAssembly, z którego powstaje kod na mikrokontroler. Strona udaje tylko czujniki, silniki i głośnik; dźwięki są zastępcze.</small></p></main>
 <script>{
 const WASM="@@WASM@@";
 const $=i=>document.getElementById(i),calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
-const KEYS=[[1,"Klepnij w grzbiet"],[2,"Ręka przy nosku"],[6,"Dotknij noska"],[8,"Butelka"],[16,"Przycisk na obroży"],[32,"Zablokuj nóżki"]];
-const MOODS=[["Czeka","Poklep ją po grzbiecie."],["Idzie na spacer","Spróbuj zablokować jej nóżki."],["Tańczy","Do przodu, do tyłu, w rytmie."],["Wącha","Trzymaj rękę dalej, zaraz kichnie."],["Kicha","Na zdrowie!"],["Przytula się","Nie puszczaj noska."],["Daje buziaka","Należał się."],["Je","Zabierz butelkę, kiedy zechcesz."],["Prosi o uwagę","Zostawiona sama w końcu zaśnie."],["Śpi","Budzi ją tylko przycisk na obroży."],["Au!","Silnik nóżek stanął w 30 ms. Ruszy po nowym klepnięciu."],["Tryb zmieniony","Teraz klepnięcie zaczyna"]];
-const FX=["","","Chrum!","Kwiii!","Chrr…","Niuch niuch","A psik!","Mmm…","Cmok!","Mniam","♪ ♫","Au!","Spacer!","Taniec!"];
-let e,p=65280,down=new Map(),power="ON",speed=1,held=0,least=0,legs=0,snout=0,phase=0,fxAt=0,now=0,off=false,mood=0,sound=true,ac;
+const KEYS=[[1,"Klepnij w grzbiet"],[2,"Ręka przy nosku"],[6,"Dotknij noska"],[8,"Butelka"],[16,"Przycisk na obroży"],[32,"Zablokuj nóżki"]],WORDS=[[1,"Dendi!"],[2,"Tańcz!"],[3,"Chodź!"]];
+const MOODS=[["Czeka","Poklep ją po grzbiecie."],["Idzie na spacer","Spróbuj zablokować jej nóżki."],["Tańczy","Do przodu, do tyłu, w rytmie."],["Wącha","Trzymaj rękę dalej, zaraz kichnie."],["Kicha","Na zdrowie!"],["Przytula się","Nie puszczaj noska."],["Daje buziaka","Należał się."],["Je","Zabierz butelkę, kiedy zechcesz."],["Prosi o uwagę","Zostawiona sama w końcu zaśnie."],["Śpi","Budzi ją tylko przycisk na obroży."],["Au!","Silnik nóżek stanął w 30 ms. Ruszy po nowym klepnięciu."],["Tryb zmieniony","Teraz klepnięcie zaczyna"],["Słucha","Powiedz „tańcz” albo „chodź”."],["Cieszy się","Tylko raz na wizytę."]];
+const FX=["","","Chrum!","Kwiii!","Chrr…","Niuch niuch","A psik!","Mmm…","Cmok!","Mniam","♪ ♫","Au!","Spacer!","Taniec!","Hi hi!"];
+let e,p=65280,down=new Map(),power="ON",speed=1,held=0,least=0,legs=0,snout=0,phase=0,fxAt=0,now=0,off=false,mood=0,sound=true,ac,face=0,ears=false,eyes=false,light=false,heard="",heardAt=0;const said=[];
 const trace=[];
 
 const bin=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
@@ -85,6 +88,7 @@ function play(c){
   if(c===10){const m=[523,659,784,659,587,698,880,698];for(let i=0;i<24;i++){tone(i*.48,m[i%8],m[i%8],.3,"triangle",.35);tone(i*.48+.24,131,131,.14,"square",.1)}}
   if(c===11)tone(0,900,250,.5,"sawtooth",.35);
   if(c===12){tone(0,392,392,.15,"triangle",.5);tone(.18,523,523,.3,"triangle",.5)}
+  if(c===14){tone(0,300,620,.14,"sawtooth",.2);tone(.18,360,740,.14,"sawtooth",.2);tone(.36,420,900,.25,"sawtooth",.2)}
   if(c===13){tone(0,523,523,.12,"triangle",.5);tone(.14,659,659,.12,"triangle",.5);tone(.28,784,784,.3,"triangle",.5)}
 }
 function tick(){
@@ -93,11 +97,12 @@ function tick(){
   else if(off){ // Only the collar button reaches a chip in deep sleep.
     if(held&16)off=false;
   }
+  const word=said.length&&now%5===0?said.shift():0;if(word){heard=!(ears&&power!=="OFF"&&!off)?"Tego nie usłyszała.":word>1&&mood!==12?"Najpierw powiedz „Dendi”.":"";heardAt=now}
   if(power!=="OFF"&&!off){
-    const a=e.pig_tick(p,held|(power==="SKLEP"?64:0));
+    const a=e.pig_tick(p,held|face|word<<8|(power==="SKLEP"?64:0));
     legs=a<<24>>24;snout=a>>>8&255;const c=a>>>16&255;
     if(c>1){$("fx").textContent=FX[c];fxAt=now;play(c)}else if(c===1&&bus){bus.disconnect();bus=null}
-    off=(a>>>24&1)===1;
+    off=(a>>>24&1)===1;ears=(a>>>25&1)===1;eyes=(a>>>26&1)===1;light=(a>>>27&1)===1;
   }
   if(least>0&&--least===0)gather();
   phase+=legs/60*.12;trace.push([legs,snout]);if(trace.length>800)trace.shift();
@@ -120,10 +125,12 @@ function draw(){
   $("l2").setAttribute("transform",`rotate(${sw} 189 262)`);$("l4").setAttribute("transform",`rotate(${-sw} 339 262)`);
   const sleep=mood===9||off||power==="OFF",bob=legs?Math.abs(Math.sin(phase))*-7*k:sleep&&!off?Math.sin(now/60)*2:0;
   $("all").setAttribute("transform",`translate(${mood===2?legs*.5*k:0} ${bob})`);
-  $("head").setAttribute("transform",sleep?"rotate(9 400 230)":mood===4&&snout?"rotate(14 400 230)":mood===6?"translate(9 0)":"");
+  $("head").setAttribute("transform",sleep?"rotate(9 400 230)":mood===4&&snout?"rotate(14 400 230)":mood===6?"translate(9 0)":mood===12?"rotate(-7 400 230)":mood===13?`translate(0 ${Math.sin(now/6)*-5*k})`:"");
+  $("kid").style.display=face?"":"none";
+  const on=power!=="OFF"&&!off,st="Mikrofon "+(on&&ears?"słucha":"wyłączony")+", kamera "+(on&&eyes?"patrzy":"wyłączona")+". "+(now-heardAt<300*speed?heard:"");if($("senses").textContent!==st)$("senses").textContent=st;
   $("snout").setAttribute("transform",`translate(${snout*.07*k} ${-snout*.09*k})`);
   $("open").style.display=sleep||mood===6||mood===4?"none":"";$("shut").style.display=sleep||mood===6||mood===4?"":"none";
-  $("bottle").style.display=held&8?"":"none";$("led").setAttribute("fill",sleep?"#8b7a80":dance?"#ff9d2e":"#b3123f");
+  $("bottle").style.display=held&8?"":"none";$("led").setAttribute("fill",sleep?"#8b7a80":light?(now%50<30?"#19c37d":"#b9f5d8"):dance?"#ff9d2e":"#b3123f");
   $("fx").setAttribute("opacity",Math.max(0,Math.min(1,2-(now-fxAt)/60)));
   const x=-((phase*22)%160);$("marks").innerHTML=[0,1,2,3,4,5].map(i=>`<rect x="${x+i*160-40}" y="352" width="70" height="7" rx="3"/>`).join("");
   const c=$("trace"),d=devicePixelRatio||1,w=c.clientWidth,H=150;if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=H*d}
@@ -134,6 +141,19 @@ function draw(){
   line(0,56,.55);line(1,146,.27);
 }
 $("keys").innerHTML=KEYS.map(([s,n])=>`<button data-s="${s}">${n}</button>`).join("");
+function wake(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume()}
+$("talk").innerHTML=WORDS.map(([w,n])=>`<button data-w="${w}">${n}</button>`).join("")+`<button id="face" aria-pressed="false">Pokaż twarz</button><button id="mic" aria-pressed="false" hidden>Mów do niej</button>`;
+for(const b of $("talk").querySelectorAll("[data-w]"))b.onclick=()=>{wake();said.push(+b.dataset.w)};
+$("face").onclick=()=>{wake();face=face?0:128;$("face").setAttribute("aria-pressed",!!face)};
+// Real words, where the browser offers dictation. Every phrase is scanned as it grows.
+(async()=>{
+  const d=await window.claude?.use?.("dictation").catch(()=>null);if(!d)return;
+  const mic=$("mic");let on=false,done=0;mic.hidden=false;
+  const scan=t=>{const f=[...t.toLowerCase().matchAll(/(d[eaę]n+d[iy]e?)|(ta[nń]cz)|(chod[zź]|choć)/g)].map(m=>m[1]?1:m[2]?2:3);for(;done<f.length;done++)said.push(f[done])};
+  d.onPartial(v=>scan(v.text));d.onFinal(v=>{scan(v.text);done=0});
+  d.onState(v=>{on=v.state==="listening";mic.setAttribute("aria-pressed",on)});
+  mic.onclick=()=>{wake();if(on)d.stop();else d.start().catch(()=>{$("hint").textContent="Mikrofon jest tu niedostępny. Użyj przycisków."})};
+})();
 for(const el of document.querySelectorAll("[data-s]")){
   const s=+el.dataset.s;
   el.addEventListener("pointerdown",v=>{press(v.pointerId,s);if(el.setPointerCapture)el.setPointerCapture(v.pointerId)});

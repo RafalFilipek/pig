@@ -3,11 +3,11 @@ namespace pig
 // Laws of the pig. The brain is checked in every state it can reach, on a tempo a few ticks long;
 // the whole pig, debouncing included, is checked on random readings and the real tempo.
 
-const TINY: Tempo = Tempo { walk: 4, dance: 5, sneeze: 3, kiss: 3, eat: 4, gesture: 2, alone: 3, beg: 3, snore: 3, light_sleep: false }
+const TINY: Tempo = Tempo { walk: 3, dance: 3, sneeze: 2, kiss: 2, eat: 2, listen: 3, look: 2, voice: 1, gesture: 2, alone: 3, beg: 3, snore: 2, light_sleep: false }
 
 /// A tick with some readings. In the broken variants one rule of the brain is taken away.
 @derive(Copy, Eq)
-priv enum Variant { Sound, NoMemory, NoStall }
+priv enum Variant { Sound, NoMemory, NoStall, NoName }
 
 @derive(Copy)
 priv struct AnyChild { v: Variant }
@@ -17,19 +17,26 @@ priv fn AnyChild.live(m: AnyChild, b: Brain, s: Senses) -> Brain {
         .Sound => b.next(s, TINY),
         // Reacts to touches that last, not only to ones that begin.
         .NoMemory => Brain { was: Senses {}, ..b }.next(s, TINY),
+        // Takes commands without hearing its name first.
+        .NoName => Brain { mood: if b.mood is .Idle { .Listen } else { b.mood }, ..b }.next(s, TINY),
         .NoStall => b.next(Senses { stall: false, ..s }, TINY),
     }
 }
 
 priv fn law(name: str) -> verify.FailureId { verify.FailureId.invariant("pig", verify.FailureKind.Custom(name.clone())) }
 
+/// Every reading there is.
+priv const READINGS: u32 = 512
+priv fn reading(i: u32) -> Senses { Senses.from_bits(i & 63 | (i >> 6 << 7)) }
+
 impl verify.Model<Brain, Senses> for AnyChild {
     fn init(_m: Self, mut out: Vec<Brain>) { out.push(Brain {}) }
-    fn actions(_m: Self, _b: Brain, mut out: Vec<Senses>) { for w: u32 in 0..64 { out.push(Senses.from_bits(w)) } }
+    fn actions(_m: Self, _b: Brain, mut out: Vec<Senses>) { for i: u32 in 0..READINGS { out.push(reading(i)) } }
     fn step(m: Self, b: Brain, s: Senses) -> Option<Brain> { .Some(m.live(b, s)) }
     fn check(m: Self, b: Brain, mut broken: Vec<verify.FailureId>) {
-        for w: u32 in 0..64 {
-            let s = Senses.from_bits(w)
+        let deaf = !b.listens(TINY)
+        for i: u32 in 0..READINGS {
+            let s = reading(i)
             let n = m.live(b, s)
             let a = n.act(TINY)
             // Fingers: blocked legs that were moving have stopped by the next order.
@@ -39,10 +46,19 @@ impl verify.Model<Brain, Senses> for AnyChild {
             // Sleep ends with the button and nothing else.
             let pressed = s.button && !b.was.button
             if b.mood is .Asleep && (n.mood is .Asleep) == pressed { broken.push(law("wake")) }
-            if a.power_off && (a.legs != 0 || a.snout != 0) { broken.push(law("power")) }
+            // A voice alone sets the legs going only after the name; anything else takes a pat.
+            let patted = s.back && !b.was.back
+            let starts = n.mood is .Walk | .Dance && !(b.mood is .Walk | .Dance)
+            if starts && !patted && !(b.mood is .Listen && s.word is .Dance | .Come) { broken.push(law("name")) }
+            // With the microphone off, words change nothing.
+            if deaf && !(s.word is .None) && n.mood != m.live(b, Senses { word: Word.None, ..s }).mood { broken.push(law("deaf")) }
+            if a.power_off && (a.legs != 0 || a.snout != 0 || a.ears || a.eyes) { broken.push(law("power")) }
             // Boredom: whatever is held down, forever, the pig goes quiet and lets go of the battery.
             let q = n
-            for _ in 0..40 { q = m.live(q, s) }
+            for _ in 0..40 {
+                if q.act(TINY).power_off { break }
+                q = m.live(q, s)
+            }
             if !q.act(TINY).power_off { broken.push(law("battery")) }
         }
     }
@@ -59,11 +75,22 @@ priv fn explored(v: Variant) -> verify.Proof<Senses> {
 test "no child can break the laws, whatever it presses" {
     let proof = explored(.Sound)
     assert proof is verify.Proof.Proved { .. }
-    if proof is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } { assert states > 1000 && edges == states * 64 }
+    if proof is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } { assert states > 1000 && edges == states * READINGS.to_u64() }
 }
 
 test "the laws notice a pig that reacts to stuck sensors" { verify.breaks("stuck", explored(.NoMemory), .{}).assert_caught() }
 test "the laws notice a pig that ignores blocked legs" { verify.breaks("stall", explored(.NoStall), .{}).assert_caught() }
+
+test "the laws notice a pig that dances to the television" { verify.breaks("name", explored(.NoName), .{}).assert_caught() }
+
+test "whatever is held down for good, on the real tempo she sleeps within three minutes" {
+    for i in 0..READINGS {
+        let p = Pig {}
+        let a = Act {}
+        for _ in 0..18000 { a = p.tick(reading(i), HOME) }
+        assert a.power_off
+    }
+}
 
 test "random play on the real tempo: legs never jerk and always stop for fingers" {
     verify.property(.{ name: "play", trials: 300 }) { mut tape =>
@@ -72,7 +99,7 @@ test "random play on the real tempo: legs never jerk and always stop for fingers
         let stalled: u32 = 0
         let ok = true
         for _ in 0..12 {
-            let raw = Senses.from_bits(tape.pick(64).to_u32())
+            let raw = reading(tape.pick(READINGS.to_u64()).to_u32())
             for _ in 0..tape.pick(700) {
                 let a = p.tick(raw, HOME)
                 stalled = if raw.stall { stalled + 1 } else { 0 }

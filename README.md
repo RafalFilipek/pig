@@ -1,6 +1,6 @@
 # pig
 
-Sterownik interaktywnej świnki, napisany w [Blood](https://github.com/anomalyco/blood). Najpierw oprogramowanie, potem płytka i silniki.
+Sterownik świnki Dendi, interaktywnej zabawki, napisany w [Blood](https://github.com/anomalyco/blood). Najpierw oprogramowanie, potem płytka i silniki.
 
 ```
 czujniki ──► Skin ──► Brain ──► Act ──► silniki, głośnik
@@ -15,7 +15,7 @@ Co 10 ms sprzęt woła jedną funkcję: `pig_tick(świnka, czujniki) -> rozkazy`
 | `brain.blood` | nastroje i przejścia, czasy dla domu i sklepu (`HOME`, `SHOP`) |
 | `body.blood` | ruch silników i dźwięki w każdym nastroju |
 | `pig.blood` | złożenie całości i funkcje eksportowane dla sprzętu |
-| `mcu/hal.h` | sześć funkcji do napisania dla prawdziwej płytki |
+| `mcu/hal.h` | dziewięć funkcji do napisania dla prawdziwej płytki |
 | `web/index.html` | symulator |
 
 ## Uruchomienie
@@ -32,6 +32,15 @@ WASI=/ścieżka/wasi-sdk ./build.sh   # symulator, kod na Cortex-M33 i porównan
 
 Blood nie kompiluje się bezpośrednio na mikrokontrolery. Droga jest taka: Blood → WebAssembly → C (`wasm2c`) → `arm-none-eabi-gcc`. Wynik to około 10 KB kodu, 64 KB RAM i 1100 instrukcji na krok. Sprawdzone na emulowanym Cortex-M33, nie na prawdziwym układzie.
 
+## Słuch i wzrok
+
+Rozpoznawanie mowy i twarzy działa obok, na sprzęcie. Rdzeń dostaje tylko gotowy wynik: słowo (`Dendi`, `tańcz`, `chodź`) i to, czy widać twarz.
+
+- Najpierw imię, potem polecenie. Po „Dendi” świeci obroża i przez 5 s czeka na „tańcz” albo „chodź”. Bez polecenia po prostu się cieszy. Dzięki temu telewizor nie uruchomi nóżek.
+- Rdzeń sam mówi, kiedy mikrofon i kamera są potrzebne. Mikrofon milczy, gdy gra muzyka, pracują nóżki albo Dendi się odzywa. Kamera działa 5 s po zabawie i podczas marudzenia.
+- Radość jest jedna na wizytę. Ktoś musi zniknąć na 3 s, żeby przywitać go znowu, więc portret na ścianie jej nie zapętli.
+- Śpiąca Dendi nie słucha i nie patrzy. Budzi ją przycisk, tak jak w instrukcji.
+
 ## Prawa
 
 Mózg jest sprawdzony we wszystkich osiągalnych stanach i dla każdej kombinacji czujników, na skróconych czasach (`TINY`):
@@ -39,9 +48,10 @@ Mózg jest sprawdzony we wszystkich osiągalnych stanach i dla każdej kombinacj
 - zablokowane nóżki stają w następnym kroku (z usuwaniem drgań: 30 ms),
 - nóżki ruszają się tylko w spacerze i tańcu,
 - ze snu budzi tylko przycisk na obroży,
+- głos uruchamia nóżki dopiero po imieniu, a przy wyłączonym mikrofonie słowa nic nie zmieniają,
 - cokolwiek jest wciśnięte na stałe, świnka w końcu zasypia i oddaje baterię.
 
-Dwie celowo zepsute wersje mózgu muszą te prawa złamać, inaczej test nie przechodzi.
+Trzy celowo zepsute wersje mózgu muszą te prawa złamać, inaczej test nie przechodzi.
 
 ## Decyzje tam, gdzie instrukcja milczy
 

@@ -16,7 +16,7 @@ int main(void) {
   for (int i = 0; i < 200000; i++) {
     if (left-- == 0) {
       seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-      raw = seed & 63; left = (seed >> 8) % 900;
+      raw = seed & 0x3bf; left = (seed >> 10) % 900;
     }
     uint32_t t = REG(0xE000E018);
     sum = (sum ^ pig_step(raw)) * 16777619u;

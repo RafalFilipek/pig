@@ -6,6 +6,13 @@ pub const HZ: u32 = 100
 /// How many equal readings in a row it takes to believe a sensor (30 ms).
 pub const SURE: u32 = 3
 
+/// Ticks without a face before the pig believes that the person has left.
+pub const GONE: u32 = 300
+
+/// What the pig understands. The recognizer reports a word for one tick.
+@repr(C, u32) @derive(Copy, Eq, Hash, Show)
+pub enum Word { None, Dendi, Dance, Come }
+
 /// What the pig feels. One nose electrode gives two levels: a hand close to it, and a hand on it.
 @repr(C) @derive(Copy, Eq, Hash, Show)
 pub struct Senses {
@@ -15,21 +22,28 @@ pub struct Senses {
     pub mouth: bool = false,
     pub button: bool = false,
     pub stall: bool = false,
+    /// A face in front of the camera.
+    pub seen: bool = false,
+    pub word: Word = Word.None,
 }
 
-/// The wire format of one reading: bit 0 back, 1 near, 2 touch, 3 mouth, 4 button, 5 stall.
-/// Bit 6 is the TRY-ME position of the belly switch and is not a sense.
+/// The wire format of one reading: bit 0 back, 1 near, 2 touch, 3 mouth, 4 button, 5 stall,
+/// 7 face, 8-9 word. Bit 6 is the TRY-ME position of the belly switch and is not a sense.
 pub fn Senses.from_bits(w: u32) -> Senses {
-    Senses { back: w & 1 != 0, near: w & 2 != 0, touch: w & 4 != 0, mouth: w & 8 != 0, button: w & 16 != 0, stall: w & 32 != 0 }
+    Senses { back: w & 1 != 0, near: w & 2 != 0, touch: w & 4 != 0, mouth: w & 8 != 0, button: w & 16 != 0, stall: w & 32 != 0, seen: w & 128 != 0, word: Word.from_code(w >> 8 & 3) }
+}
+
+pub fn Word.from_code(c: u32) -> Word {
+    if c == 1 { .Dendi } else if c == 2 { .Dance } else if c == 3 { .Come } else { .None }
 }
 
 /// A debounced input: the level we believe, and how long the reading has disagreed with it.
 @repr(C) @derive(Copy, Eq, Hash, Show)
 pub struct Key { pub on: bool = false, pub doubt: u32 = 0 }
 
-pub fn Key.feed(k: Key, raw: bool) -> Key {
+pub fn Key.feed(k: Key, raw: bool, sure: u32) -> Key {
     if raw == k.on { Key { on: k.on, doubt: 0 } }
-    else if k.doubt + 1 >= SURE { Key { on: raw, doubt: 0 } }
+    else if k.doubt + 1 >= sure { Key { on: raw, doubt: 0 } }
     else { Key { on: k.on, doubt: k.doubt + 1 } }
 }
 
@@ -42,15 +56,19 @@ pub struct Skin {
     pub mouth: Key = Key {},
     pub button: Key = Key {},
     pub stall: Key = Key {},
+    pub seen: Key = Key {},
 }
 
-pub fn Skin.feed(k: Skin, raw: Senses) -> Skin {
+/// With the camera off (`looking` false) the last thing seen still stands, so a portrait on
+/// the wall greets the pig once and not after every blink.
+pub fn Skin.feed(k: Skin, raw: Senses, looking: bool) -> Skin {
     Skin {
-        back: k.back.feed(raw.back), near: k.near.feed(raw.near), touch: k.touch.feed(raw.touch),
-        mouth: k.mouth.feed(raw.mouth), button: k.button.feed(raw.button), stall: k.stall.feed(raw.stall),
+        back: k.back.feed(raw.back, SURE), near: k.near.feed(raw.near, SURE), touch: k.touch.feed(raw.touch, SURE),
+        mouth: k.mouth.feed(raw.mouth, SURE), button: k.button.feed(raw.button, SURE), stall: k.stall.feed(raw.stall, SURE),
+        seen: if looking { k.seen.feed(raw.seen, if k.seen.on { GONE } else { SURE }) } else { k.seen },
     }
 }
 
-pub fn Skin.senses(k: Skin) -> Senses {
-    Senses { back: k.back.on, near: k.near.on, touch: k.touch.on, mouth: k.mouth.on, button: k.button.on, stall: k.stall.on }
+pub fn Skin.senses(k: Skin, word: Word) -> Senses {
+    Senses { back: k.back.on, near: k.near.on, touch: k.touch.on, mouth: k.mouth.on, button: k.button.on, stall: k.stall.on, seen: k.seen.on, word }
 }

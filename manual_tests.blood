@@ -90,6 +90,58 @@ test "fingers: blocked legs stop within 30 ms and need a new pat" {
     assert hold(mut p, BACK, 1000).moods == [Mood.Ouch, Mood.Idle]
 }
 
+/// Says one word, for one tick, as the recognizer does.
+priv fn say(mut p: Pig, word: Word) { let _ = p.tick(Senses { word }, HOME) }
+
+test "words: Dendi hears her name, then dances or comes" {
+    let p = Pig {}
+    say(mut p, .Dendi)
+    assert p.brain.mood == .Listen && hold(mut p, NOTHING, 50).last.light
+    say(mut p, .Dance)
+    assert p.brain.mood == .Dance
+    let q = Pig {}
+    say(mut q, .Dendi)
+    let _ = hold(mut q, NOTHING, 450)
+    say(mut q, .Come)
+    assert q.brain.mood == .Walk && q.brain.gait == .Walk
+}
+
+test "words: a command without the name does nothing, the name alone makes her happy" {
+    let p = Pig {}
+    say(mut p, .Dance)
+    say(mut p, .Come)
+    assert p.brain.mood == .Idle
+    say(mut p, .Dendi)
+    assert hold(mut p, NOTHING, 700).moods == [Mood.Listen, Mood.Joy, Mood.Idle]
+}
+
+test "words: she does not hear over her own music, legs or snoring" {
+    let p = Pig {}
+    let _ = hold(mut p, BACK, 100)
+    say(mut p, .Dendi)
+    assert p.brain.mood == .Walk
+    let q = asleep()
+    say(mut q, .Dendi)
+    assert q.brain.mood == .Asleep
+}
+
+test "face: one joy for each visit, not for each look" {
+    let face = Senses { seen: true }
+    let p = Pig {}
+    assert hold(mut p, face, 1000).moods == [Mood.Idle, Mood.Joy, Mood.Idle]
+    // Still there when she looks again, so she goes on to beg and sleep.
+    assert hold(mut p, face, 5000).moods == [Mood.Idle, Mood.Beg, Mood.Asleep]
+    // Hiding for a moment is not leaving; four seconds away is.
+    let q = Pig {}
+    let _ = hold(mut q, face, 2500)
+    assert q.brain.mood == .Beg
+    let _ = hold(mut q, NOTHING, 100)
+    assert hold(mut q, face, 50).moods == [Mood.Beg]
+    let _ = hold(mut q, NOTHING, 400)
+    let _ = hold(mut q, face, 5)
+    assert q.brain.mood == .Joy
+}
+
 test "in the shop any touch wakes her and she soon sleeps again" {
     let p = Pig {}
     for _ in 0..500 { assert !p.tick(NOTHING, SHOP).power_off }
