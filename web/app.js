@@ -42,7 +42,7 @@ function tick(){
   phase+=(mood===14||mood===15?0:legs)/60*.12;trace.push([legs,snout]);if(trace.length>800)trace.shift();
 }
 // Small surprises: surprise.blood says what and when, this gives them a sound and a moment for her line.
-const EVENT=[,["butterfly",30],["bubble",31],["ladybird",32],["hiccup",33],["hum",34],["giggle",25],["star",35]];let event=0,surprise=0,poked=false,shows=null,turns=0;
+const EVENT=[,["butterfly",30],["bubble",31],["ladybird",32],["hiccup",33],["hum",34],["giggle",25],["star",35],["birds",36,36],["rainbow",37],["balloon",42,42],["frog",38,38],["cloud",43,43],["fireflies",41,41],["owl",39,39],["hedgehog",40,40],["moon",21,21]];let event=0,surprise=0,poked=false,shows=null,turns=0;
 function chance(){
   const idle=mood===0||mood===8||mood===9,talk=level>.2&&!V.speaking,free=idle&&power==="ON"&&!lesson&&!light&&!talk&&!down.size&&!hand&&$("adult").hidden&&(event||!V.speaking);
   const s=e.surprise_tick(CHANCE,(free?1:0)|(mood===9||mood===20||mood===21?2:0)|(poked?4:0)),k=s&255,t=s>>>16;poked=false;event=s;
@@ -50,13 +50,15 @@ function chance(){
   if(k===4&&t===50)D.hic();if(k===5&&t%60===20)D.puff("♪",1,Math.random()-.5);
   // Every other time she says something about it, once it is there. Asleep she says nothing.
   if(k&&k<7&&t===(k===1?230:k<4?120:70)&&turns%2&&!(s>>8&3))V.say(EVENT[k][0]);
-  if(s>>8&1&&!(shows>>8&1)){V.clip(k===2?31:30);if(k!==2)D.puff("♥",3)}shows=s;
+  if(s>>8&1&&!(shows>>8&1)){V.clip(EVENT[k][2]||(k===2?31:30));if(k!==2)D.puff("♥",3)}shows=s;
 }
 // The music that fits. Asleep, a last quarter of a minute of it, then only her breath.
 let gladTill=0,sleptAt=0;
 function music(){
   if(mood===9){if(!sleptAt)sleptAt=now||1}else sleptAt=0;
   if([1,3,5,6,11,13,14,15,16,17,18].includes(mood))gladTill=now+800*speed;
+  // The dance is 12 s long, and in the shop she dances less. The lullaby comes when she has yawned.
+  const t=(e.pig_mood(PIG)>>>16)/100;V.tuneFor(lesson||power==="OFF"?0:mood===2?10:mood===20&&t>=2?22:mood===9&&t<1.5?22:0,mood===20?t-2:mood===9?7+t:t);
   V.music(power!=="ON"||mood===2||mood===20||mood===21||(mood===9&&now-sleptAt>1500)||off?null:mood===9?2:now<gladTill?1:0,lesson||power!=="ON");
 }
 const KEEP="dendi-music",tunes=v=>{V.tunes=v;$("tunes").innerHTML=PICS[v?"notes":"hush"];$("tunes").setAttribute("aria-pressed",v)};
@@ -76,7 +78,7 @@ function draw(t){
   if(performance.now()>gaze.till){gaze.x=Math.sin(t/2300)*.35;gaze.y=Math.sin(t/3100)*.15}
   const talk=mood!==2&&(now<talkTill||V.speaking)?.45+.55*Math.abs(Math.sin((now-talkFrom)/7)):0;
   mouseHand();
-  const seen=S.draw(event,Math.min(.05,(t-drawn)/1000));drawn=t;if(seen&&(surprise<4)&&!sleep)Object.assign(gaze,{x:seen.x,y:seen.y,till:performance.now()+120});music();
+  const seen=S.draw(event,Math.min(.05,(t-drawn)/1000));drawn=t;if(seen&&(surprise<4||surprise>7)&&!sleep)Object.assign(gaze,{x:seen.x,y:seen.y,till:performance.now()+120});music();
   D.draw({mood:lesson?12:mood,legs,snout,phase,light:light||lesson,sleep:sleep&&!lesson,t:m>>>16,plan,hear:hearing||(lesson&&live)?level:0,huh:(performance.now()-huhAt)/1000,wide:light&&!lesson,gaze,talk,strip:lesson?$("lesson").getBoundingClientRect().top-$("stage").getBoundingClientRect().top:0,listen:mood===12||lesson,dance});
   if(!$("adult").hidden&&document.querySelector("details").open)chart(on);
 }

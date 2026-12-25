@@ -21,7 +21,7 @@ window.DendiVoice=function(){
   }
   function fresh(){bus?.disconnect();bus=ac.createGain();bus.connect(out.first);return bus}
   // Every sound that is not a recorded line comes from sound.blood. All of them are ready before they are needed.
-  const sounds=new Map(),asked=new Map(),CODES=[24,18,19,2,14,7,8,15,16,17,9,10,3,4,5,6,11,12,13,20,21,22,23,25,30,31,32,33,34,35];let maker,ids=0;
+  const sounds=new Map(),asked=new Map(),CODES=[24,18,19,2,14,7,8,15,16,17,9,10,3,4,5,6,11,12,13,20,21,22,23,25,30,31,32,33,34,35,36,37,38,39,40,41,42,43];let maker,ids=0;
   const make=q=>new Promise(ok=>{q.id=++ids;asked.set(q.id,ok);maker.postMessage(q)});
   const buffer=x=>{const b=new AudioBuffer({length:Math.max(1,x.length),sampleRate:48000});b.copyToChannel(x,0);return b};
   /// Give it the core once; the page may go on.
@@ -39,6 +39,11 @@ window.DendiVoice=function(){
     making=true;const{x,beat}=await make({tune,bar:bar++,seed});making=false;if(tune===null||pause)return;
     const n=ac.createBufferSource();n.buffer=buffer(x);n.connect(song);nextAt=Math.max(nextAt,ac.currentTime+.1);n.start(nextAt);nextAt+=beat;bars.add(n);n.onended=()=>bars.delete(n);
   }
+  // The dance tune and the lullaby belong to a mood, not to a moment: they have a way of their own to the
+  // speaker, so nothing she says cuts them off, and they are not background music, so its button leaves them be.
+  const TUNE=.75;let air=null;
+  const airGain=()=>TUNE*(talking?.4:voiced?.3:1);
+  function ends2(fade=.25){if(!air)return;const{n,g}=air;air=null;g.gain.cancelScheduledValues(ac.currentTime);g.gain.setTargetAtTime(0,ac.currentTime,fade/3);try{n.stop(ac.currentTime+fade)}catch{}}
   const later=s=>{busy=Math.max(busy,ac.currentTime+s)};
   let ends=0;
   function quiet(){ends=0;if(talking){try{talking.stop()}catch{}talking=null}bus?.disconnect();bus=null;busy=0}
@@ -51,16 +56,24 @@ window.DendiVoice=function(){
     get speaking(){return!!ac&&(!!talking||ac.currentTime<busy)},
     get guarded(){return!!ac&&ac.currentTime<guard},
     /// Any sound of her own, music too.
-    get sounding(){return!!ac&&(!!talking||ac.currentTime<Math.max(busy,ends))},
+    get sounding(){return!!ac&&(!!talking||ac.currentTime<Math.max(busy,ends)||!!air)},
     /// Quieter while somebody speaks.
     duck(yes,listening=false){if(!ac||!out)return;out.gain.setTargetAtTime(yes?.1:.42,ac.currentTime,yes?.03:.4);if((yes||listening)!==voiced){voiced=yes||listening;volume()}},
     get talking(){return!!talking},
+    /// The tune that belongs to this very moment (10 the dance, 22 the lullaby, 0 none) and how many seconds
+    /// of it have passed. Call it all the time: it starts, or joins in later when sound was not allowed yet.
+    tuneFor(c,at){
+      if(!ac||ac.state!=="running")return;const b=c&&on?sounds.get(c):null;
+      if(air&&(!b||air.c!==c)){ends2()}
+      if(b&&!air&&at<b.duration-.3){const n=ac.createBufferSource(),g=ac.createGain();n.buffer=b;g.gain.value=0;n.connect(g).connect(all);n.start(0,Math.max(0,at));air={c,n,g};n.onended=()=>{if(air?.n===n)air=null}}
+      if(air)air.g.gain.setTargetAtTime(airGain(),ac.currentTime,.06);
+    },
     core,
     /// The music that fits now: 0 calm, 1 happy, 2 night, or null for none. Call it often.
     music(t,stop=false){if(!ac)return;if(t!==tune||stop!==pause){if(tune===null&&t!==null)bar=0;tune=t;pause=stop;volume(stop);if(stop)for(const n of bars){try{n.stop(ac.currentTime+.3)}catch{}}if(stop)nextAt=0}compose()},
     get tunes(){return tunes},set tunes(v){tunes=v;if(ac)volume(true)},
     get tune(){return tunes&&on&&!pause?tune:null},
-    clip(c){const b=sounds.get(c);if(!ac||!on||!b||(talking&&c!==10))return 0;fresh();const n=ac.createBufferSource();n.buffer=b;n.connect(bus);n.start();const s=b.duration;if(c!==10&&c!==22)later(s);ends=ac.currentTime+s;if(talking)bus.gain.value=.35;return c===10||c===22?0:s},
+    clip(c){if(c===10||c===22)return 0;const b=sounds.get(c);if(!ac||!on||!b||talking)return 0;fresh();const n=ac.createBufferSource();n.buffer=b;n.connect(bus);n.start();const s=b.duration;later(s);ends=ac.currentTime+s;return s},
     /// Says one of the recorded lines for a moment. False when there is no recording.
     say(moment,then){
       const have=(LINES[moment]||[]).filter(id=>ready.has(id));if(!ac||!on||!have.length)return false;

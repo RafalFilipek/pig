@@ -91,6 +91,8 @@ window.Dendi3D=function(canvas,skin){
     hic(){jolt=1},wriggle(){fond=1},
     /// The top of her nose, in the world.
     nose(v){return snout.localToWorld(v.set(0,.3,.12))},
+    /// The top of her head, for whoever wants to sit there.
+    crown(v){return head.localToWorld(v.set(0,1.0,.42))},
     hit(x,y){ray.setFromCamera(new T.Vector2(x,y),cam);const q=ray.intersectObjects(touch,false)[0];return q?{s:q.object.userData.s,at:q.point}:null},
     // `marks`: 21 points in mirrored picture coordinates, or null. Says what the hand is over.
     hand(marks){

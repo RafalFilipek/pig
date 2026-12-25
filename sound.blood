@@ -169,12 +169,34 @@ pub fn sound(code: u32, mut out: [f32]) -> f32 {
         33 => { let _ = peep(mut out, 0.0, 0.1, [430.0, 820.0], 0.36, .Soft); peep(mut out, 0.5, 0.1, [470.0, 900.0], 0.3, .Soft) }
         34 => { for i: u32 in 0..6 { let hz = [330.0f32, 392.0, 440.0, 392.0, 330.0, 294.0][i.to_u64()]; let _ = peep(mut out, i.to_f32() * 0.42, 0.44, [hz, hz * 1.01, hz], 0.2, .Sine) }; 2.6 }
         35 => { for i: u32 in 0..7 { chime(mut out, i.to_f32() * 0.09, [2093.0f32, 1760.0, 1568.0, 1319.0, 1175.0, 1047.0, 784.0][i.to_u64()], 0.13) }; 2.1 }
+        // Birds, rain, a frog, an owl, a hedgehog, fireflies, a balloon, a cloud that changes.
+        36 => {
+            for i: u32 in 0..6 {
+                let t = i.to_f32() * 0.26 + (if i >= 3 { 0.35 } else { 0.0 })
+                let hz = [1500.0f32, 1800.0, 1650.0, 1500.0, 2000.0, 1750.0][i.to_u64()]
+                let _ = peep(mut out, t, 0.14, [hz, hz * 1.25, hz * 1.05], 0.16, .Sine)
+            }
+            1.95
+        }
+        37 => {
+            for i: u32 in 0..38 {
+                let _ = puff(mut out, i.to_f32() * 0.11, 0.3, 1500.0 + (i * 7 % 5).to_f32() * 330.0, 0.12)
+                if i % 3 == 0 { let _ = peep(mut out, i.to_f32() * 0.11 + 0.05, 0.05, [900.0 + (i * 5 % 7).to_f32() * 90.0, 1400.0], 0.06, .Sine) }
+            }
+            4.5
+        }
+        38 => { for i: u32 in 0..2 { for k: u32 in 0..4 { let _ = peep(mut out, i.to_f32() * 0.55 + k.to_f32() * 0.055, 0.06, [300.0, 390.0 + k.to_f32() * 25.0], 0.3, .Soft) } }; 0.95 }
+        39 => { let _ = peep(mut out, 0.0, 0.3, [330.0, 370.0, 340.0], 0.22, .Sine); peep(mut out, 0.42, 0.7, [350.0, 385.0, 330.0], 0.22, .Sine) }
+        40 => { for i: u32 in 0..5 { let _ = puff(mut out, i.to_f32() * 0.19, 0.1, 1300.0 + (i % 2).to_f32() * 350.0, 0.3) }; 0.95 }
+        41 => { for i: u32 in 0..5 { chime(mut out, i.to_f32() * 0.33, [1319.0f32, 1568.0, 1175.0, 1760.0, 1568.0][i.to_u64()], 0.1) }; 2.9 }
+        42 => peep(mut out, 0.0, 0.9, [440.0, 520.0, 880.0], 0.18, .Sine),
+        43 => { for i: u32 in 0..3 { chime(mut out, i.to_f32() * 0.28, [523.0f32, 659.0, 988.0][i.to_u64()], 0.15) }; 2.1 }
         _ => 0.0,
     }
 }
 
 /// The highest number of a sound.
-pub const SOUNDS: u32 = 36
+pub const SOUNDS: u32 = 44
 
 /// Semitones above C of the chords, and of the five notes that agree with all of them.
 priv const CHORDS: [[u32; 3]; 4] = [[0, 4, 7], [9, 0, 4], [5, 9, 0], [7, 11, 2]]

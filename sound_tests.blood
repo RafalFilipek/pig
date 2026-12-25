@@ -17,7 +17,7 @@ test "sounds: every one is heard, none is loud, clicks or stops halfway" {
     let out: Vec<f32> = std.Vec.filled(SOUND_RATE.to_u64() * 13, 0.0)
     for code: u32 in 0..SOUNDS + 4 {
         let n = sound_clip(code, mut out).to_u64()
-        let known = (code >= 2 && code <= 25) || (code >= 30 && code <= 35)
+        let known = (code >= 2 && code <= 25) || (code >= 30 && code <= 43)
         assert (n > 0) == known
         if !known { continue }
         assert peak(out[0..n]) > 0.05 && peak(out[0..n]) < 0.8

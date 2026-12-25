@@ -5,7 +5,7 @@ namespace pig
 
 /// `None` is an ordinary moment.
 @derive(Copy, Eq, Show)
-pub enum Surprise { None, Butterfly, Bubble, Ladybird, Hiccup, Hum, Giggle, Star }
+pub enum Surprise { None, Butterfly, Bubble, Ladybird, Hiccup, Hum, Giggle, Star, Birds, Rainbow, Balloon, Frog, Cloud, Fireflies, Owl, Hedgehog, Moon }
 
 @derive(Copy)
 priv struct Event {
@@ -21,14 +21,28 @@ priv struct Event {
 }
 
 /// All of them. A new one is one more line here and one picture on the page.
-priv const EVENTS: [Event; 7] = [
+priv const EVENTS: [Event; 16] = [
     Event { what: .Butterfly, by_day: true, weight: 3, long: 900, tapped: 200 },
     Event { what: .Bubble, by_day: true, weight: 3, long: 900, tapped: 60 },
     Event { what: .Ladybird, by_day: true, weight: 3, long: 900, tapped: 200 },
     Event { what: .Hiccup, by_day: true, weight: 1, long: 200 },
     Event { what: .Hum, by_day: true, weight: 2, long: 300 },
     Event { what: .Giggle, by_day: true, weight: 2, long: 160 },
-    Event { what: .Star, by_night: true, weight: 1, long: 260 },
+    Event { what: .Star, by_night: true, weight: 2, long: 260 },
+    // Birds fly by, and one lands and sings. A tap makes it sing again and fly off.
+    Event { what: .Birds, by_day: true, weight: 3, long: 1200, tapped: 300 },
+    // A short rain, then a rainbow over the puddles.
+    Event { what: .Rainbow, by_day: true, weight: 1, long: 2000 },
+    Event { what: .Balloon, by_day: true, weight: 2, long: 1400, tapped: 250 },
+    Event { what: .Frog, by_day: true, weight: 2, long: 900, tapped: 200 },
+    // A cloud that turns into other shapes.
+    Event { what: .Cloud, by_day: true, weight: 2, long: 1500, tapped: 400 },
+    Event { what: .Fireflies, by_night: true, weight: 3, long: 1500, tapped: 300 },
+    Event { what: .Owl, by_night: true, weight: 2, long: 900, tapped: 200 },
+    // A hedgehog carries an apple across the grass.
+    Event { what: .Hedgehog, by_night: true, weight: 2, long: 1300, tapped: 300 },
+    // The moon in a nightcap yawns.
+    Event { what: .Moon, by_night: true, weight: 2, long: 700, tapped: 200 },
 ]
 
 /// The shortest and the longest break between two surprises, in ticks: 20 to 40 seconds.
@@ -124,7 +138,8 @@ priv fn Chance.odds(c: Chance, i: u64, night: bool) -> u32 {
 @export("surprise_tick")
 pub fn surprise_tick(mut c: Chance, m: u32) -> u32 {
     c.tick(Moment { free: m & 1 != 0, night: m & 2 != 0, tap: m & 4 != 0 })
-    let code: u32 = match c.what() { .None => 0, .Butterfly => 1, .Bubble => 2, .Ladybird => 3, .Hiccup => 4, .Hum => 5, .Giggle => 6, .Star => 7 }
+    let code: u32 = match c.what() { .None => 0, .Butterfly => 1, .Bubble => 2, .Ladybird => 3, .Hiccup => 4, .Hum => 5, .Giggle => 6, .Star => 7,
+        .Birds => 8, .Rainbow => 9, .Balloon => 10, .Frog => 11, .Cloud => 12, .Fireflies => 13, .Owl => 14, .Hedgehog => 15, .Moon => 16 }
     code | bit(c.tapped, 8) | bit(c.now != 0 && c.left <= LEAVES, 9) | (c.t << 16)
 }
 
