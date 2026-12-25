@@ -1,0 +1,23 @@
+diff --git i/ear.blood w/ear.blood
+index a042eea..d6c7b42 100644
+--- i/ear.blood
++++ w/ear.blood
+@@ -191,6 +191,8 @@ priv fn spectrum(pcm: [f32; 400], mut re: [f32; 512], mut im: [f32; 512], mut me
+ const ECHO: u64 = 24
+ /// Takes this much more than usual comes back, because it is never quite the same.
+ const OWN: f32 = 4.0
++/// She learns how much comes back only from sounds this many times stronger than the room.
++const CLEARLY: f32 = 100.0
+ 
+ /// Takes what she plays herself out of the bands. Returns the part of the power that stays, 1 when she
+ /// plays nothing. How much comes back is learned band by band, while nobody speaks.
+@@ -210,7 +212,8 @@ priv fn Ear.forget_own(mut e: Ear) -> f32 {
+         before += e.mel[b]
+         if most > 0.000001 {
+             playing = true
+-            if e.phase != 1 {
++            // Beside music as quiet as the room, the noise of the room would pass for a loud echo.
++            if e.phase != 1 && most > e.hiss[b] * CLEARLY {
+                 // Follows the louder echoes, not the average one. Fast at the beginning.
+                 let now = 10.0 * std.f32.log10(e.mel[b] / most + 0.000000001) + 90.0
+                 let step: f32 = if e.own_frames < 300 { 1.0 } else { 0.1 }

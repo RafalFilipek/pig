@@ -101,3 +101,5 @@ Cztery celowo zepsute wersje mózgu (`NoMemory`, `NoStall`, `NoName`, `Busy`) mu
 - `web/hand/`: MediaPipe Hands (Apache 2.0), opis w `web/hand/README.txt`.
 - `data/facefinder`: PICO (MIT), licencja w `data/facefinder.txt`.
 - `web/clips/`: głos syntetyczny z ElevenLabs. Nie jest objęty licencjami powyżej.
+
+Praca na innym komputerze lub w chmurze: `docs/dalej.md` (przygotowanie, narzędzia, co zostało).

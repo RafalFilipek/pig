@@ -1,0 +1,16 @@
+import {open} from "./cdp.mjs";const b=await open("http://127.0.0.1:8138/#test",{w:1280,h:800,flags:["--autoplay-policy=no-user-gesture-required"]});
+const until=async(x,ms=6000)=>{const s=Date.now();while(Date.now()-s<ms){if(await b.ev(x))return Date.now()-s;await b.sleep(40)}return -1};
+await b.send("Page.addScriptToEvaluateOnNewDocument",{source:"window.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),16)"});await b.send("Page.reload");await b.sleep(500);await until("!!window.TEST");await b.sleep(1200);
+const mv=(x,y)=>b.ev(`(()=>{const v=document.getElementById("view");v.dispatchEvent(new PointerEvent(${y>581||x<6}?"pointerleave":"pointermove",{clientX:${x},clientY:${y},pointerType:"mouse",bubbles:true}))})()`),mood=()=>b.ev("document.getElementById('mood').textContent"),is=(m,ms)=>until(`document.getElementById('mood').textContent===${JSON.stringify(m)}`,ms);
+// Page points for a place on Dendi
+const pt=await b.ev(`(()=>{const v=document.getElementById("view").getBoundingClientRect(),by={};for(let y=.95;y>-1;y-=.03)for(let x=-.95;x<1;x+=.03){const q=TEST.D.hit(x,y);const k=q?q.s:0;(by[k]??=[]).push([v.left+(x+1)/2*v.width,v.top+(1-y)/2*v.height])}const o={};for(const k in by){const a=by[k];o[k]=[a.reduce((s,p)=>s+p[0],0)/a.length,a.reduce((s,p)=>s+p[1],0)/a.length,a.length,Math.min(...a.map(p=>p[1]))]}o.v=[v.left,v.top,v.width,v.height];return o})()`);
+console.log("points",JSON.stringify(pt));const nose=pt[6]||pt[2],fur=pt[1],top=[nose[0],fur[3]+(+process.argv[2]||45)],calm=async()=>{await mv(pt.v[0]+20,pt.v[1]+pt.v[3]*.5);await is("Dendi",15000);await b.sleep(400)};
+await calm();
+await mv(...top);await b.sleep(2500);console.log("resting on her head:",await mood());await b.shot("shots/desk-glove-rest.png");
+await calm();const t0=Date.now();
+await b.ev(`(()=>{const v=document.getElementById("view"),t=performance.now();window.ST=setInterval(()=>v.dispatchEvent(new PointerEvent("pointermove",{clientX:${top[0]}+Math.sin((performance.now()-t)/1000*6.283/1.6)*110,clientY:${top[1]},pointerType:"mouse",bubbles:true})),16)})()`);
+await is("Idzie!",5000);console.log("hand",await b.ev("JSON.stringify([TEST.look,TEST.hand])"));console.log("stroking her head:",await mood(),Date.now()-t0,"ms");await b.shot("shots/desk-glove-head.png");await b.ev("clearInterval(ST)");await calm();
+await mv(1240,nose[1]);await b.sleep(300);await mv(nose[0]+(+process.argv[3]||125),nose[1]+10);await b.sleep(250);console.log("near the nose:",await b.ev("TEST.look.nose.toFixed(2)"));const seen=[];const s0=Date.now();while(Date.now()-s0<5500){const m=await mood();if(seen.at(-1)!==m)seen.push(m);await b.sleep(50)}console.log(seen.join(" > "));await calm();
+await mv(nose[0],nose[1]);const s2=[];const s1=Date.now();let shot=0;while(Date.now()-s1<5500){const m=await mood();if(s2.at(-1)!==m)s2.push(m);if(!shot&&Date.now()-s1>900){shot=1;await b.shot("shots/desk-glove-nose.png")}await b.sleep(50)}console.log("held on the nose:",s2.join(" > "));
+await mv(5,5);await b.sleep(300);console.log("cursor",await b.ev("document.getElementById('view').style.cursor"),"hand bits after leaving",await b.ev("TEST.hand??'n/a'"));
+console.log(b.logs.filter(l=>/EXC|error/.test(l)).join("\n"));b.close();
