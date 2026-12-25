@@ -34,7 +34,7 @@ function tick(){
     if(took>1)fly(took);
     if(a>>>28&1)puzzled(word);
     if(m===12&&(spoke!==12||(again&&(all>>>16)===0))){const busy=![0,8,12].includes(spoke);spoke=12;V.say(again?"huh":busy?"stop":"name")}
-    if(m!==spoke){const was=spoke;spoke=m;if(was>=0)V.say(m===11&&(was===9||was===21)?"wake":LINES[m])}
+    if(m!==spoke){const was=spoke;spoke=m;if(was>=0){if(m===2&&mic)V.quiet();else V.say(m===11&&(was===9||was===21)?"wake":LINES[m])}} // with the microphone on she dances without a word, so that her name is heard from the first beat
     off=(a>>>24&1)===1;ears=(a>>>25&1)===1;eyes=(a>>>26&1)===1;light=(a>>>27&1)===1;
   }
   chance();

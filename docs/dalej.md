@@ -39,12 +39,11 @@ Strona ładuje three.js 0.160.0 i czcionkę z jsdelivr, więc przeglądarka test
 
 `node model/touch.mjs /pełna/ścieżka/three.min.js` mierzy to na kodzie strony: 9 sposobów ruchu, 22 nastroje, pełne siatki; każdy sposób osobno trwa ok. pół minuty. `WEB=/inny/web` mierzy inną wersję. Stary kod: dłoń za skórą na 122 z 235 zdjęć myszką, nowy: 0 w każdym sposobie. Zdjęcia do obejrzenia: `tools/run.sh node hands.mjs`. Prawdziwa kamera nie była sprawdzana.
 
-Bez karty graficznej: `MUTE=1 EV_MS=60000 CHROME_FLAGS="--no-sandbox --enable-unsafe-swiftshader"` (`MUTE` zna `glove2.mjs`). Test praw w Blood potrzebuje tam limitu ok. 100 s zamiast domyślnego.
+Bez karty graficznej: `MUTE=1 EV_MS=60000 CHROME_FLAGS="--no-sandbox --enable-unsafe-swiftshader"` (`MUTE` nic nie rysuje, więc bez niego dla zdjęć). Test praw w Blood potrzebuje tam limitu ok. 100 s zamiast domyślnego.
 
-## 2. „Dendi” przerywa od pierwszej chwili tańca (zmierzone, niewgrane)
+## 2. „Dendi” przerywa od pierwszej chwili tańca (zrobione)
 
-`tools/start.mjs`, 10 zawołań na punkt: ucho zawodzi tylko wtedy, gdy imię nakłada się na jej zdanie na początku tańca (pierwsze 1,2-1,6 s). Bez zdania (`start0.mjs`, stary rdzeń) jest 9-10 na 10 od zera, przy każdym poziomie echa. Najprościej: na starcie tańca nie mówić nic albo dać krótki dźwięk bez mowy; potem `mus4.mjs` (fałszywe wołania) i `live.mjs`.
-`tools/ear-learn.diff` to próba nauki echa tylko z głośnych dźwięków: przy progu 10 pomogła od 0,8 s, ale tylko w uchu działającym od 1 s, a w działającym od 8 s nie; przy progu 100 od 0,8 s w obu, jeśli echo jest ciche. Przy głośnym echu nie pomogła. Od zera nie wystarcza. Niezastosowana. To samo nakładanie dotyczy pewnie też innych jej zdań.
+Imię ginęło tylko pod jej własnym zdaniem na początku tańca. Przy włączonym mikrofonie Dendi zaczyna tańczyć bez słowa (`web/app.js`), sama muzyka nie przeszkadza: `start0.mjs` 9-10 na 10 od zera, `start.mjs` (ze zdaniem) 0-5 na 10. To syntetyczne głosy, nie dziecko. To samo nakładanie dotyczy pewnie innych jej zdań. `tools/ear-learn.diff`: próba nauki echa, niezastosowana, bo nie wystarczała.
 
 ## 3. Obrazki z nowej Dendi
 
