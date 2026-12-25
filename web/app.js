@@ -6,38 +6,15 @@ const MOODS=[["Dendi","Pogłaszcz ją albo dotknij noska."],["Idzie!","Głaskani
 const SIGN={2:"♪",3:"?",4:"z",5:"~",6:"✦",7:"♥",8:"♥",10:"♪",11:"!",14:"♥"},VOICE={2:.4,3:.9,4:1,6:.75,11:.5,14:.7};
 // Where things live in the core's memory; the pig's own page comes first.
 const PIG=65280,EAR=65536,SOUND=0x40000,TREES=0x42000,GREY=0x80000,SPOTS=0x88000,GRID=0x100000,SLOTS=0x400000,CORNERS=0x700000,TRIS=0x880000,END=0x9a0000,KNOWN=18*6252,KEY="dendi-ear-2";
-let e,D,ac,bus,down=new Map(),power="ON",speed=1,held=0,least=0,legs=0,snout=0,phase=0,now=0,off=false,mood=0,sound=true,face=0,camFace=0,hand=0,ears=false,eyes=false,light=false,heard="",heardAt=0,lesson=false,talkTill=0,talkFrom=0;
+let deaf=true,e,D,ac,down=new Map(),power="ON",speed=1,held=0,least=0,legs=0,snout=0,phase=0,now=0,off=false,mood=0,sound=true,face=0,camFace=0,hand=0,ears=false,eyes=false,light=false,heard="",heardAt=0,lesson=false,talkTill=0,talkFrom=0;
 const said=[],trace=[],gaze={x:0,y:0,till:0};
 
-function tone(at,f,to,len,type,vol){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(bus);o.start(t);o.stop(t+len)}
-function hiss(at,len,f,vol){const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0),q=ac.createBiquadFilter(),g=ac.createGain();for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);n.buffer=b;q.type="bandpass";q.frequency.value=f;g.gain.value=vol;n.connect(q).connect(g).connect(bus);n.start(ac.currentTime+at)}
-function play(c){
-  if(!ac||!sound)return;
-  if(bus)bus.disconnect();bus=ac.createGain();bus.gain.value=.5;bus.connect(ac.destination);
-  if(c===2){tone(0,190,120,.16,"sawtooth",.3);tone(.2,230,130,.2,"sawtooth",.3)}
-  if(c===3){tone(0,420,900,.35,"sawtooth",.2);tone(.4,800,380,.45,"sawtooth",.2)}
-  if(c===4){tone(0,70,95,1,"sawtooth",.3);tone(1.3,300,180,.8,"sine",.12)}
-  if(c===5){hiss(0,.12,1800,.7);hiss(.2,.12,2000,.7);hiss(.4,.12,2200,.7)}
-  if(c===6){tone(0,300,520,.35,"sawtooth",.15);hiss(.42,.3,1400,1.4);tone(.42,600,150,.25,"square",.15)}
-  if(c===7)for(let i=0;i<8;i++)tone(i*.12,130,115,.1,"triangle",.4);
-  if(c===8){tone(0,500,1300,.12,"sine",.5);hiss(.12,.05,3000,.8)}
-  if(c===9)for(let i=0;i<3;i++)tone(i*.35,260,520,.18,"sine",.4);
-  if(c===10){const m=[523,659,784,659,587,698,880,698];for(let i=0;i<24;i++){tone(i*.48,m[i%8],m[i%8],.3,"triangle",.35);tone(i*.48+.24,131,131,.14,"square",.1)}}
-  if(c===11)tone(0,900,250,.5,"sawtooth",.35);
-  if(c===12){tone(0,392,392,.15,"triangle",.5);tone(.18,523,523,.3,"triangle",.5)}
-  if(c===14){tone(0,300,620,.14,"sawtooth",.2);tone(.18,360,740,.14,"sawtooth",.2);tone(.36,420,900,.25,"sawtooth",.2)}
-  if(c===13){tone(0,523,523,.12,"triangle",.5);tone(.14,659,659,.12,"triangle",.5);tone(.28,784,784,.3,"triangle",.5)}
-}
+const V=DendiVoice();
 function route(type){try{if(navigator.audioSession)navigator.audioSession.type=type}catch{}}
-function wake(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume();if(!mic)route("playback")}
+function wake(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume();if(ac)V.open(ac);if(!mic)route("playback")}
 
-// Her words come from the device's own Polish voice, raised to a piglet's.
-const LINES={1:["Idę do ciebie!","Hop, hop, hop!"],2:["Tańczymy!","Lubię tańczyć!"],4:["A psik!"],6:["Kocham cię!","Buziaczek!"],7:["Mniam, mniam!","Pyszne mleczko!"],8:["Pobaw się ze mną!","Halo, jest tu ktoś?"],10:["Au! Moje nóżki!"],13:["Cześć! To ja, Dendi!","Hura, jesteś!"]};
-const SY=window.speechSynthesis;let voiced=0,spoke=-1;
-function speak(text){
-  if(!sound||!SY||!ac)return;const v=SY.getVoices().find(v=>/^pl/i.test(v.lang));if(!v)return;
-  SY.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.pitch=1.8;u.rate=1.05;SY.speak(u);
-}
+// What she says when a mood begins. Without a recording the piglet sound of the clip does.
+const LINES={1:"come",2:"dance",4:"sneeze",5:"hug",6:"kiss",7:"eat",8:"beg",9:"sleep",10:"ouch",13:"joy"};let spoke=-1;
 function tick(){
   if(lesson){legs=snout=0;return} // Quiet in class: she would hear herself.
   now++;
@@ -48,9 +25,9 @@ function tick(){
   if(on){
     const a=e.pig_tick(PIG,held|hand|face|camFace|word<<8|(power==="SKLEP"?64:0));
     legs=a<<24>>24;snout=a>>>8&255;const c=a>>>16&255;
-    if(c>1){play(c);if(SIGN[c])D.puff(SIGN[c],c===8||c===14?6:1,c===4?.9:c===6?0:.8,c===6?1.6:2.5);talkFrom=now;talkTill=now+(VOICE[c]||0)*100}else if(c===1&&bus){bus.disconnect();bus=null}
+    if(c>1){V.clip(c);if(SIGN[c])D.puff(SIGN[c],c===8||c===14?6:1,c===4?.9:c===6?0:.8,c===6?1.6:2.5);talkFrom=now;talkTill=now+(VOICE[c]||0)*100}else if(c===1&&!V.talking)V.quiet()
     if(mood===2&&now%48===0)D.puff("♪",1,Math.random()*2-1);
-    const m=e.pig_mood(PIG)&255;if(m!==spoke){spoke=m;const l=LINES[m];if(l)speak(l[voiced++%l.length])}
+    const m=e.pig_mood(PIG)&255;if(m!==spoke){const was=spoke;spoke=m;if(was>=0)V.say(m===11&&was===9?"wake":LINES[m])}
     off=(a>>>24&1)===1;ears=(a>>>25&1)===1;eyes=(a>>>26&1)===1;light=(a>>>27&1)===1;
   }
   if(least>0&&--least===0)gather();
@@ -68,7 +45,7 @@ function draw(t){
   if(now-heardAt<250*speed&&heard)s=heard;if(lesson)[h,s]=["Uczy się",""];
   if(h+s!==shown){shown=h+s;$("mood").textContent=h;$("say").textContent=s}$("top").classList.toggle("night",sleep&&!lesson);
   if(performance.now()>gaze.till){gaze.x=Math.sin(t/2300)*.35;gaze.y=Math.sin(t/3100)*.15}
-  const talk=now<talkTill||SY?.speaking?.45+.55*Math.abs(Math.sin((now-talkFrom)/7)):0;
+  const talk=now<talkTill||V.speaking?.45+.55*Math.abs(Math.sin((now-talkFrom)/7)):0;
   D.draw({mood:lesson?12:mood,legs,snout,phase,light:light||lesson,sleep:sleep&&!lesson,bottle:!!(held&8),gaze,talk,listen:mood===12||lesson,dance});
   if(document.querySelector("details").open)chart(on);
 }
@@ -102,9 +79,9 @@ for(const el of $("keys").children){
 }
 addEventListener("blur",()=>{for(const id of[...down.keys()])release(id)});
 function choose(id,opts,cur,fn){const b=$(id);b.innerHTML=opts.map(o=>`<button aria-pressed="${o[0]==cur}">${o[1]}</button>`).join("");[...b.children].forEach((x,i)=>x.onclick=()=>{for(const y of b.children)y.setAttribute("aria-pressed",y===x);fn(opts[i][0])})}
-choose("power",[["ON","ON"],["OFF","OFF"],["SKLEP","TRY ME"]],"ON",v=>{if(v==="OFF"&&bus){bus.disconnect();bus=null}if(power==="OFF"&&v!=="OFF"){new Uint8Array(e.memory.buffer,PIG,256).fill(0);off=false}power=v});
+choose("power",[["ON","ON"],["OFF","OFF"],["SKLEP","TRY ME"]],"ON",v=>{if(v==="OFF")V.quiet();if(power==="OFF"&&v!=="OFF"){new Uint8Array(e.memory.buffer,PIG,256).fill(0);off=false}power=v});
 choose("speed",[[1,"Czas ×1"],[10,"×10"]],1,v=>speed=v);
-$("sound").onclick=v=>{sound=!sound;v.currentTarget.setAttribute("aria-pressed",sound);if(!sound){SY?.cancel();if(bus){bus.disconnect();bus=null}}};
+$("sound").onclick=v=>{sound=!sound;V.on=sound;v.currentTarget.setAttribute("aria-pressed",sound)};
 
 // Microphone. Every 20 ms of sound goes to ear.blood, which knows only the words taught here.
 let mic,rest=[],lag=0,tape=[],state="ready",who=0,word=0,waited=0,played;
@@ -113,7 +90,7 @@ const taught=()=>[0,1].some(p=>[0,1,2].every(w=>count(w,p)===3));
 const hint=t=>{$("hint").textContent=t};
 const blocked=x=>x?.name==="NotFoundError"?"Nie widzę tu takiego urządzenia.":"Brak zgody. Jeśli właśnie ją dajesz, stuknij jeszcze raz. W aplikacji Claude strony jej nie dostaną: skopiuj link i wklej go w Safari lub Chrome.";
 function listen(chunk){
-  if(lesson?state!=="rec":!(ears&&power!=="OFF"&&!off)||SY?.speaking){lag=15;e.ear_deafen(EAR);tape=[];return}
+  deaf=V.speaking||(lesson?state!=="rec":!(ears&&power!=="OFF"&&!off));if(deaf){lag=15;e.ear_deafen(EAR);tape=[];return}
   if(lag>0){lag--;return}
   tape.push(chunk);if(tape.length>90)tape.shift();
   new Float32Array(e.memory.buffer,SOUND,320).set(chunk);
@@ -143,7 +120,7 @@ function show(s){
   [...$("steps").children].forEach((b,i)=>b.onclick=()=>{word=i;show("ready")});
 }
 function replay(){if(!played||!ac)return;const a=Float32Array.from(played.flat()),b=ac.createBuffer(1,a.length,16000);let top=.02;for(const x of a)top=Math.max(top,Math.abs(x));b.getChannelData(0).set(a.map(x=>x/top*.8));const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start()}
-async function openLesson(){if(!await startMic())return;SY?.cancel();bus?.disconnect();bus=null;lesson=true;$("lesson").hidden=false;scrollTo({top:0});word=Math.max(0,[0,1,2].findIndex(w=>count(w,who)<3));show("ready");$("rec").focus()}
+async function openLesson(){if(!await startMic())return;V.quiet();lesson=true;$("lesson").hidden=false;scrollTo({top:0});word=Math.max(0,[0,1,2].findIndex(w=>count(w,who)<3));show("ready");$("rec").focus()}
 function closeLesson(){lesson=false;$("lesson").hidden=true;hint(taught()?"Powiedz „Dendi”. Gdy zaświeci się medalik, powiedz „tańcz” albo „chodź”.":"Dendi potrzebuje trzech nagrań każdego słowa od jednej osoby. To, co już umie, pamięta.")}
 choose("who",[[0,"Dorosły"],[1,"Dziecko"]],0,v=>{who=v;word=Math.max(0,[0,1,2].findIndex(w=>count(w,who)<3));show("ready")});
 $("teach").onclick=openLesson;$("close").onclick=closeLesson;$("replay").onclick=replay;$("again").onclick=()=>show("ready");
@@ -204,6 +181,8 @@ function see(){
   }
   setTimeout(see,110);
 }
+
+if(location.hash==="#test")window.TEST={V,said,get deaf(){return deaf},get lag(){return lag},get lesson(){return lesson},get state(){return state},get mic(){return!!mic}};
 
 let TREE_BYTES=0;
 (async()=>{
