@@ -60,6 +60,14 @@ pub struct Ear {
     pub peak: f32,
     pub above: [f32; 201],
     pub row: [f32; 201],
+    /// What she plays herself: samples, and the bands of the last 24 fingerprints.
+    pub own_pcm: [f32; 400],
+    pub own: [[f32; 20]; 24],
+    pub own_at: u32,
+    /// How long she has been heard playing, in fingerprints.
+    pub own_frames: u32,
+    /// How much of each band comes back through the microphone, in decibels above -90.
+    pub leak: [f32; 20],
 }
 
 /// What a stretch of sound held.
@@ -67,14 +75,19 @@ pub struct Ear {
 pub enum Heard { Nothing, Stranger, Known { word: u32 } }
 
 /// Listens on. At most one word can end within `sound`, so give it no more than 100 ms at a time.
-pub fn Ear.hear(mut e: Ear, sound: [f32]) -> Heard {
+pub fn Ear.hear(mut e: Ear, sound: [f32]) -> Heard { e.hear_over(sound, []) }
+
+/// The same while she plays something herself: `own` is what went to the speaker at that time, or a
+/// little earlier. She takes it out of what she hears. Missing samples count as silence.
+pub fn Ear.hear_over(mut e: Ear, sound: [f32], own: [f32]) -> Heard {
     let heard = Heard.Nothing
-    for x in sound {
-        e.pcm[e.filled.to_u64()] = x
+    for i in 0..sound.len() {
+        e.pcm[e.filled.to_u64()] = sound[i]
+        e.own_pcm[e.filled.to_u64()] = if i < own.len() { own[i] } else { 0.0 }
         e.filled += 1
         if e.filled.to_u64() == WINDOW {
             if e.frame() { heard = e.recall() }
-            for i in 0..WINDOW - HOP { e.pcm[i] = e.pcm[i + HOP] }
+            for k in 0..WINDOW - HOP { e.pcm[k] = e.pcm[k + HOP]; e.own_pcm[k] = e.own_pcm[k + HOP] }
             e.filled = (WINDOW - HOP).to_u32()
         }
     }
@@ -110,6 +123,10 @@ priv fn Ear.frame(mut e: Ear) -> bool {
     let power: f32 = 0.0
     for i in 0..WINDOW { power += e.pcm[i] * e.pcm[i] }
     e.level = 10.0 * std.f32.log10(power / 400.0 + 0.0000000001)
+    spectrum(e.pcm, mut e.re, mut e.im, mut e.mel)
+    let kept = e.forget_own()
+    // Her own sound does not make the room louder, nor quieter than it is.
+    if kept < 1.0 { e.level = std.num.max(e.level + 10.0 * std.f32.log10(kept), std.num.min(e.room, e.level)) }
     if e.frames == 0 || e.level < e.room { e.room = e.level }
     e.frames = std.num.min(e.frames + 1, 1000)
     let gate = std.num.max(e.room, -70.0)
@@ -147,15 +164,15 @@ priv fn Ear.frame(mut e: Ear) -> bool {
 
 priv fn Ear.deafen_phase(mut e: Ear) { e.phase = 0; e.loud = 0; e.now.len = 0 }
 
-/// Appends the fingerprint of the current window: how loud, and the shape of the spectrum.
-priv fn Ear.fingerprint(mut e: Ear) {
-    for i in 0..FFT { e.re[i] = 0.0; e.im[i] = 0.0 }
+/// The loudness of 20 bands of one window.
+priv fn spectrum(pcm: [f32; 400], mut re: [f32; 512], mut im: [f32; 512], mut mel: [f32; 20]) {
+    for i in 0..FFT { re[i] = 0.0; im[i] = 0.0 }
     for i in 0..WINDOW {
-        let sharp = e.pcm[i] - (if i > 0 { 0.97 * e.pcm[i - 1] } else { 0.0 })
-        e.re[i] = sharp * (0.54 - 0.46 * std.f32.cos(6.2831853 * i.to_f32() / 399.0))
+        let sharp = pcm[i] - (if i > 0 { 0.97 * pcm[i - 1] } else { 0.0 })
+        re[i] = sharp * (0.54 - 0.46 * std.f32.cos(6.2831853 * i.to_f32() / 399.0))
     }
-    fft(mut e.re, mut e.im)
-    for b in 0..BANDS { e.mel[b] = 0.0 }
+    fft(mut re, mut im)
+    for b in 0..BANDS { mel[b] = 0.0 }
     // Triangular bands, evenly spaced on the mel scale between 120 and 7000 Hz.
     let low = mel_of(120.0)
     let step = (mel_of(7000.0) - low) / (BANDS + 1).to_f32()
@@ -164,10 +181,52 @@ priv fn Ear.fingerprint(mut e: Ear) {
         if at < 0.0 { continue }
         let below = at.to_u64()
         let part = at - below.to_f32()
-        let p = e.re[k] * e.re[k] + e.im[k] * e.im[k]
-        if below >= 1 && below <= BANDS { e.mel[below - 1] += p * (1.0 - part) }
-        if below < BANDS { e.mel[below] += p * part }
+        let p = re[k] * re[k] + im[k] * im[k]
+        if below >= 1 && below <= BANDS { mel[below - 1] += p * (1.0 - part) }
+        if below < BANDS { mel[below] += p * part }
     }
+}
+
+/// Fingerprints that her own sound may take to come back: a slow loudspeaker and an echo.
+const ECHO: u64 = 24
+/// Takes this much more than usual comes back, because it is never quite the same.
+const OWN: f32 = 4.0
+
+/// Takes what she plays herself out of the bands. Returns the part of the power that stays, 1 when she
+/// plays nothing. How much comes back is learned band by band, while nobody speaks.
+priv fn Ear.forget_own(mut e: Ear) -> f32 {
+    let power: f32 = 0.0
+    for i in 0..WINDOW { power += e.own_pcm[i] * e.own_pcm[i] }
+    let at = e.own_at.to_u64()
+    e.own_at = ((at + 1) % ECHO).to_u32()
+    if power < 0.000001 { for b in 0..BANDS { e.own[at][b] = 0.0 } }
+    else { spectrum(e.own_pcm, mut e.re, mut e.im, mut e.own[at]) }
+    let before: f32 = 0.0
+    let after: f32 = 0.0
+    let playing = false
+    for b in 0..BANDS {
+        let most: f32 = 0.0
+        for k in 0..ECHO { most = std.num.max(most, e.own[k][b]) }
+        before += e.mel[b]
+        if most > 0.000001 {
+            playing = true
+            if e.phase != 1 {
+                // Follows the louder echoes, not the average one. Fast at the beginning.
+                let now = 10.0 * std.f32.log10(e.mel[b] / most + 0.000000001) + 90.0
+                let step: f32 = if e.own_frames < 300 { 1.0 } else { 0.1 }
+                e.leak[b] = std.num.max(e.leak[b] + (if now > e.leak[b] { step } else { -step * 0.15 }), 0.0)
+            }
+            e.mel[b] = std.num.max(e.mel[b] - most * std.f32.exp((e.leak[b] - 90.0) * 0.2302585) * OWN, 0.0)
+        }
+        after += e.mel[b]
+    }
+    if !playing { return 1.0 }
+    e.own_frames = std.num.min(e.own_frames + 1, 1000)
+    std.num.max(after / (before + 0.000000001), 0.0001)
+}
+
+/// Appends the fingerprint of the current window: how loud, and the shape of the spectrum.
+priv fn Ear.fingerprint(mut e: Ear) {
     // Takes the room away, then flattens whatever is far below the voice: only its shape counts.
     e.peak *= 0.97
     let hush: f32 = 0.0
@@ -309,6 +368,11 @@ priv fn distance(a: Voice, b: Voice, mut above: [f32; 201], mut row: [f32; 201])
 @export("ear_hear")
 pub fn ear_hear(mut e: Ear, sound: [f32]) -> u32 {
     match e.hear(sound) { .Nothing => 0, .Stranger => 1, .Known { word } => word + 1 }
+}
+/// The same while the speaker plays `own`.
+@export("ear_hear_over")
+pub fn ear_hear_over(mut e: Ear, sound: [f32], own: [f32]) -> u32 {
+    match e.hear_over(sound, own) { .Nothing => 0, .Stranger => 1, .Known { word } => word + 1 }
 }
 @export("ear_learn")
 pub fn ear_learn(mut e: Ear, word: u32, who: u32, nth: u32) { e.learn(word, who, nth) }

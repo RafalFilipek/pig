@@ -1,0 +1,241 @@
+namespace pig
+
+// Everything Dendi's speaker plays except her recorded lines: small piglet sounds, the dance tune,
+// the lullaby and the music in the background. Each is a pure function from a number to samples, so
+// a player may prepare them ahead and only has to play them. Everything is soft: no tone below 220 Hz,
+// no sharp waves, no sudden starts.
+
+/// Samples per second, mono. `audio` works at this rate.
+pub const SOUND_RATE: u32 = audio.SR
+priv const RATE_F: f32 = audio.SR_F32
+
+/// What the music is like. Asleep there is none.
+@derive(Copy, Eq, Show)
+pub enum Tune { Calm, Happy, Night }
+
+priv fn Tune.from_code(c: u32) -> Tune { match c { 1 => .Happy, 2 => .Night, _ => .Calm } }
+
+@derive(Copy, Eq)
+priv enum Wave { Sine, Soft }
+
+priv fn samples(s: f32) -> u64 { (s * RATE_F).to_u64() }
+
+/// Rises over the first third and falls over the rest.
+priv fn swell(x: f32) -> f32 {
+    let u = if x < 0.3 { x / 0.3 } else { (1.0 - x) / 0.7 }
+    u * u * (3.0 - 2.0 * u)
+}
+
+/// One voiced syllable: `path` is its melody in Hz, spread evenly over `len` seconds. Returns its end.
+priv fn peep(mut out: [f32], at: f32, len: f32, path: [f32], loud: f32, wave: Wave) -> f32 {
+    let from = samples(at)
+    let n = samples(len)
+    let phase: f32 = 0.0
+    let last = path.len() - 1
+    for i in 0..n {
+        if from + i >= out.len() { break }
+        let x = i.to_f32() / n.to_f32()
+        let along = x * last.to_f32()
+        let k = std.num.min(along.to_u64(), last - 1)
+        let hz = path[k] + (path[k + 1] - path[k]) * (along - k.to_f32())
+        phase = audio.wrap01(phase + hz / RATE_F)
+        let tone = audio.fast_sin01(phase)
+        // A little of the third and fifth harmonic makes a voice out of a whistle.
+        let v = if wave is .Sine { tone } else { tone * 0.81 - audio.fast_sin01(phase * 3.0) * 0.09 + audio.fast_sin01(phase * 5.0) * 0.032 }
+        out[from + i] += v * swell(x) * loud
+    }
+    at + len
+}
+
+/// A soft puff of air, for the nose, the lips and chewing.
+priv fn puff(mut out: [f32], at: f32, len: f32, hz: f32, loud: f32) -> f32 {
+    let from = samples(at)
+    let n = samples(len)
+    let band = audio.CytomicSvf.new(hz, 1.2)
+    let dice: u64 = 77
+    for i in 0..n {
+        if from + i >= out.len() { break }
+        let e = audio.fast_sin01(i.to_f32() / n.to_f32() * 0.5)
+        out[from + i] += band.step(.BandPass, audio.rng_bipolar(mut dice) * e * e) * loud
+    }
+    at + len
+}
+
+/// A note of a music box: a glass bar and the round tone under it.
+priv fn chime(mut out: [f32], at: f32, hz: f32, loud: f32) {
+    let from = samples(at)
+    let bar = audio.ModalVoice.new()
+    bar.trigger(.Glass, hz, 0.6, 0.0, 0.0, 0.12, 9)
+    let phase: f32 = 0.0
+    let ring: f32 = 1.0
+    let fade = audio.fast_exp(-4.2 / RATE_F)
+    for i in 0..samples(1.5) {
+        if from + i >= out.len() { break }
+        let (l, r) = bar.step(false)
+        phase = audio.wrap01(phase + hz / RATE_F)
+        ring *= fade
+        let start = std.num.min(i.to_f32() / 400.0, 1.0)
+        let end = std.num.min((samples(1.5) - i).to_f32() / 4800.0, 1.0)
+        out[from + i] += ((l + r) * 0.36 + audio.fast_sin01(phase) * ring * 0.42) * start * end * loud
+    }
+}
+
+/// A slow, breathing chord note.
+priv fn pad(mut out: [f32], at: f32, len: f32, hz: f32, loud: f32) {
+    let from = samples(at)
+    let n = samples(len)
+    let a: f32 = 0.0
+    let b: f32 = 0.0
+    for i in 0..n {
+        if from + i >= out.len() { break }
+        a = audio.wrap01(a + hz / RATE_F)
+        b = audio.wrap01(b + hz * 1.003 / RATE_F)
+        let e = audio.fast_sin01(i.to_f32() / n.to_f32() * 0.5)
+        out[from + i] += (audio.fast_sin01(a) + audio.fast_sin01(b)) * e * e * loud
+    }
+}
+
+priv fn oink(mut out: [f32], at: f32, up: f32) -> f32 {
+    let _ = puff(mut out, at, 0.09, 900.0, 0.25)
+    peep(mut out, at, 0.17, [430.0 * up, 720.0 * up, 520.0 * up], 0.5, .Soft)
+}
+
+priv fn giggle(mut out: [f32], at: f32, n: u32) -> f32 {
+    for i in 0..n {
+        let k = i.to_f32()
+        let _ = peep(mut out, at + k * 0.13, 0.1, [760.0 + k * 30.0, 980.0 + k * 30.0, 820.0], 0.38, .Soft)
+    }
+    at + n.to_f32() * 0.13
+}
+
+/// The dance, two notes on every beat of the choreography, and the lullaby: when, what.
+priv const DANCE: [f32; 8] = [523.0, 659.0, 784.0, 659.0, 587.0, 698.0, 880.0, 698.0]
+priv const LULLABY: [[f32; 2]; 10] = [[0.0, 392.0], [0.6, 523.0], [1.2, 659.0], [2.0, 587.0], [2.6, 523.0], [3.2, 440.0], [4.0, 392.0], [4.8, 440.0], [5.4, 392.0], [6.2, 330.0]]
+
+/// The sound with this number: the clips of `body.blood` and, from 24 on, small sounds of the page around her.
+/// Returns its length in seconds, 0 when there is no such sound.
+pub fn sound(code: u32, mut out: [f32]) -> f32 {
+    match code {
+        2 => { let t = oink(mut out, 0.0, 1.0); oink(mut out, t + 0.05, 1.12) }
+        3 => { let _ = peep(mut out, 0.0, 0.26, [560.0, 780.0, 640.0], 0.3, .Soft); peep(mut out, 0.3, 0.38, [640.0, 880.0, 700.0], 0.32, .Soft) }
+        4 => { let _ = peep(mut out, 0.0, 0.9, [240.0, 300.0, 260.0], 0.22, .Sine); peep(mut out, 1.3, 0.7, [420.0, 330.0, 280.0], 0.13, .Sine) }
+        5 => { let _ = puff(mut out, 0.0, 0.11, 1500.0, 0.5); let _ = puff(mut out, 0.2, 0.11, 1700.0, 0.5); puff(mut out, 0.4, 0.12, 1900.0, 0.5) }
+        6 => { let _ = peep(mut out, 0.0, 0.3, [420.0, 620.0], 0.25, .Soft); let _ = puff(mut out, 0.42, 0.2, 1800.0, 0.7); peep(mut out, 0.42, 0.24, [900.0, 480.0], 0.35, .Soft) }
+        7 => { for i: u32 in 0..5 { let _ = peep(mut out, i.to_f32() * 0.17, 0.15, [330.0, 390.0, 340.0], 0.3, .Sine) }; 0.83 }
+        8 => { let _ = peep(mut out, 0.0, 0.13, [620.0, 1250.0], 0.4, .Sine); puff(mut out, 0.12, 0.06, 2400.0, 0.4) }
+        9 => {
+            for i: u32 in 0..4 {
+                let t = i.to_f32() * 0.28
+                let _ = puff(mut out, t, 0.08, if i % 2 == 1 { 1400.0 } else { 1100.0 }, 0.6)
+                let _ = peep(mut out, t + 0.06, 0.13, [420.0, 560.0, 400.0], 0.28, .Soft)
+            }
+            1.03
+        }
+        10 => {
+            for i: u32 in 0..24 {
+                let t = i.to_f32() * 0.48
+                chime(mut out, t, DANCE[(i % 8).to_u64()], 0.4)
+                let _ = peep(mut out, t + 0.24, 0.13, [262.0, 262.0], 0.18, .Sine)
+                if i % 4 == 3 { chime(mut out, t + 0.24, DANCE[((i + 1) % 8).to_u64()] * 1.5, 0.2) }
+            }
+            12.0
+        }
+        11 => { let _ = peep(mut out, 0.0, 0.2, [880.0, 640.0], 0.36, .Soft); peep(mut out, 0.24, 0.22, [620.0, 480.0], 0.25, .Soft) }
+        12 => { let _ = peep(mut out, 0.0, 0.15, [523.0, 523.0], 0.36, .Soft); peep(mut out, 0.17, 0.26, [659.0, 659.0], 0.36, .Soft) }
+        13 => { let _ = peep(mut out, 0.0, 0.12, [523.0, 523.0], 0.36, .Soft); let _ = peep(mut out, 0.14, 0.12, [659.0, 659.0], 0.36, .Soft); peep(mut out, 0.28, 0.26, [784.0, 784.0], 0.36, .Soft) }
+        14 => { let t = oink(mut out, 0.0, 1.15); giggle(mut out, t + 0.06, 3) }
+        // Up she goes.
+        15 => peep(mut out, 0.0, 0.42, [380.0, 1000.0, 620.0], 0.42, .Sine),
+        16 => { let _ = peep(mut out, 0.0, 0.8, [420.0, 1150.0, 480.0], 0.36, .Sine); oink(mut out, 0.86, 1.2) }
+        17 => giggle(mut out, 0.0, 6),
+        // Yes?
+        18 => { let _ = peep(mut out, 0.0, 0.13, [620.0, 860.0], 0.42, .Soft); peep(mut out, 0.13, 0.17, [820.0, 1180.0], 0.42, .Soft) }
+        19 => { let _ = peep(mut out, 0.0, 0.14, [659.0, 659.0], 0.34, .Sine); peep(mut out, 0.13, 0.24, [988.0, 988.0], 0.34, .Sine) }
+        // Hm?
+        20 => peep(mut out, 0.0, 0.34, [470.0, 440.0, 640.0], 0.32, .Sine),
+        21 => peep(mut out, 0.1, 1.3, [420.0, 700.0, 640.0, 300.0], 0.26, .Sine),
+        22 => {
+            for i in 0..10 { chime(mut out, LULLABY[i][0], LULLABY[i][1], 0.36 - i.to_f32() * 0.022) }
+            8.0
+        }
+        23 => peep(mut out, 0.0, 0.5, [330.0, 420.0, 360.0], 0.2, .Sine),
+        // A tap on a picture.
+        24 => peep(mut out, 0.0, 0.09, [700.0, 1050.0], 0.3, .Sine),
+        25 => giggle(mut out, 0.02, 3),
+        // The surprises: a flutter, a bubble that pops, a ladybird, a hiccup, a hummed tune, a falling star.
+        30 => { for i: u32 in 0..4 { chime(mut out, i.to_f32() * 0.16, [1047.0f32, 1319.0, 1175.0, 1568.0][i.to_u64()], 0.16) }; 2.0 }
+        31 => { let _ = puff(mut out, 0.0, 0.05, 1600.0, 0.35); peep(mut out, 0.0, 0.1, [520.0, 1300.0], 0.34, .Sine) }
+        32 => { for i: u32 in 0..3 { chime(mut out, i.to_f32() * 0.2, [784.0f32, 988.0, 784.0][i.to_u64()], 0.18) }; 1.9 }
+        33 => { let _ = peep(mut out, 0.0, 0.1, [430.0, 820.0], 0.36, .Soft); peep(mut out, 0.5, 0.1, [470.0, 900.0], 0.3, .Soft) }
+        34 => { for i: u32 in 0..6 { let hz = [330.0f32, 392.0, 440.0, 392.0, 330.0, 294.0][i.to_u64()]; let _ = peep(mut out, i.to_f32() * 0.42, 0.44, [hz, hz * 1.01, hz], 0.2, .Sine) }; 2.6 }
+        35 => { for i: u32 in 0..7 { chime(mut out, i.to_f32() * 0.09, [2093.0f32, 1760.0, 1568.0, 1319.0, 1175.0, 1047.0, 784.0][i.to_u64()], 0.13) }; 2.1 }
+        _ => 0.0,
+    }
+}
+
+/// The highest number of a sound.
+pub const SOUNDS: u32 = 36
+
+/// Semitones above C of the chords, and of the five notes that agree with all of them.
+priv const CHORDS: [[u32; 3]; 4] = [[0, 4, 7], [9, 0, 4], [5, 9, 0], [7, 11, 2]]
+priv const FIVE: [u32; 5] = [0, 2, 4, 7, 9]
+
+/// Notes in a bar and the seconds between them.
+priv fn Tune.steps(t: Tune) -> u32 { if t is .Night { 6 } else { 8 } }
+priv fn Tune.pace(t: Tune) -> f32 { match t { .Calm => 0.42, .Happy => 0.3, .Night => 0.62 } }
+/// The notes of a bar ring into the next one for this long.
+priv const RINGS: f32 = 1.6
+
+pub fn Tune.seconds(t: Tune) -> f32 { t.pace() * t.steps().to_f32() }
+
+priv fn pitch(semitones: u32) -> f32 { 261.63 * audio.fast_exp2(semitones.to_f32() / 12.0) }
+
+priv fn agrees(chord: [u32; 3], step: u32) -> bool {
+    let s = FIVE[(step % 5).to_u64()]
+    chord[0] == s || chord[1] == s || chord[2] == s
+}
+
+/// One bar of endless music, always the same for the same numbers. Bars come in fours: a small tune,
+/// the tune again, an answer, the tune. After four bars there is another one.
+pub fn music(tune: Tune, bar: u32, seed: u32, mut out: [f32]) -> f32 {
+    let chord = CHORDS[match tune { .Calm => bar % 4, .Happy => [0u32, 2, 3, 0][(bar % 4).to_u64()], .Night => [0u32, 2, 0, 3][(bar % 4).to_u64()] }.to_u64()]
+    let long = tune.seconds()
+    for i in 0..3 {
+        // The chord lies between 260 and 500 Hz.
+        pad(mut out, 0.0, long + RINGS, pitch(chord[i]), if tune is .Happy { 0.022 } else { 0.032 })
+    }
+    let dice = audio.hash_event_seed(seed.to_u64(), bar / 4, if bar % 4 == 2 { 1 } else { 0 })
+    let step = 3 + (audio.rng_u01(mut dice) * 4.0).to_u32()
+    let often: f32 = match tune { .Calm => 0.34, .Happy => 0.62, .Night => 0.25 }
+    let beat: u32 = if tune is .Night { 3 } else { 4 }
+    for i in 0..tune.steps() {
+        let plays = audio.rng_u01(mut dice) < often
+        let turn = (audio.rng_u01(mut dice) * 5.0).to_u32()
+        // Steps, seldom a leap, and never out of the middle of the keyboard.
+        step = std.num.min(std.num.max(step + [0u32, 1, 1, 2, 3][turn.to_u64()], 3) - 1, 9)
+        let on = i % beat == 0
+        if on { for _ in 0..3 { if !agrees(chord, step) { step = if step >= 9 { 7 } else { step + 1 } } } }
+        if !on && !plays { continue }
+        let hz = pitch(12 + FIVE[(step % 5).to_u64()] + step / 5 * 12)
+        chime(mut out, i.to_f32() * tune.pace(), hz, if on { 0.17 } else { 0.11 })
+    }
+    long + RINGS
+}
+
+/// For the player: writes sound `code` over `out` and returns how many samples it takes.
+@export("sound_clip")
+pub fn sound_clip(code: u32, mut out: [f32]) -> u32 {
+    for v in mut out { v = 0.0 }
+    std.num.min(samples(sound(code, mut out)), out.len()).to_u32()
+}
+
+/// For the player: writes a bar of music over `out`, with its ringing end, and returns how many samples it takes.
+/// The next bar starts `sound_beat` samples after this one.
+@export("sound_bar")
+pub fn sound_bar(tune: u32, bar: u32, seed: u32, mut out: [f32]) -> u32 {
+    for v in mut out { v = 0.0 }
+    std.num.min(samples(music(Tune.from_code(tune), bar, seed, mut out)), out.len()).to_u32()
+}
+
+@export("sound_beat")
+pub fn sound_beat(tune: u32) -> u32 { samples(Tune.from_code(tune).seconds()).to_u32() }

@@ -1,0 +1,133 @@
+namespace pig
+
+// Now and then something small and nice happens around Dendi. This decides what and when; the page or
+// the toy shows it. Chance comes from a seed, so the same seed gives the same day.
+
+/// `None` is an ordinary moment.
+@derive(Copy, Eq, Show)
+pub enum Surprise { None, Butterfly, Bubble, Ladybird, Hiccup, Hum, Giggle, Star }
+
+@derive(Copy)
+priv struct Event {
+    what: Surprise,
+    by_day: bool = false,
+    by_night: bool = false,
+    /// How often it is drawn, next to the others.
+    weight: u32,
+    /// Ticks it lasts when nobody touches it.
+    long: u32,
+    /// Ticks it still takes after a tap; 0 when a tap means nothing to it.
+    tapped: u32 = 0,
+}
+
+/// All of them. A new one is one more line here and one picture on the page.
+priv const EVENTS: [Event; 7] = [
+    Event { what: .Butterfly, by_day: true, weight: 3, long: 900, tapped: 200 },
+    Event { what: .Bubble, by_day: true, weight: 3, long: 900, tapped: 60 },
+    Event { what: .Ladybird, by_day: true, weight: 3, long: 900, tapped: 200 },
+    Event { what: .Hiccup, by_day: true, weight: 1, long: 200 },
+    Event { what: .Hum, by_day: true, weight: 2, long: 300 },
+    Event { what: .Giggle, by_day: true, weight: 2, long: 160 },
+    Event { what: .Star, by_night: true, weight: 1, long: 260 },
+]
+
+/// The shortest and the longest break between two surprises, in ticks: 20 to 40 seconds.
+pub const BREAK: u32 = 2000
+pub const BREAK_MORE: u32 = 2000
+/// When something more important begins, the surprise leaves within this time.
+pub const LEAVES: u32 = 60
+
+/// All zeros is a fresh start.
+@repr(C) @derive(Copy, Eq, Hash, Show)
+pub struct Chance {
+    pub dice: u32 = 0,
+    /// Ticks to the next surprise.
+    pub wait: u32 = 0,
+    /// Which line of `EVENTS` is on, plus one; 0 for none. `last` is the one before.
+    pub now: u32 = 0,
+    pub last: u32 = 0,
+    /// Ticks since it began, and how many are left.
+    pub t: u32 = 0,
+    pub left: u32 = 0,
+    pub tapped: bool = false,
+}
+
+/// The time around her. `free` means that nobody talks to her, she listens to nobody and does nothing.
+@derive(Copy)
+pub struct Moment { pub free: bool, pub night: bool = false, pub tap: bool = false }
+
+priv fn Chance.roll(mut c: Chance, below: u32) -> u32 {
+    // xorshift; it never comes out of zero, so zero gets a push.
+    let x = if c.dice == 0 { 2463534242 } else { c.dice }
+    x ^= x << 13
+    x ^= x >> 17
+    x ^= x << 5
+    c.dice = x
+    (x >> 8) % below
+}
+
+pub fn Chance.what(c: Chance) -> Surprise { if c.now == 0 { .None } else { EVENTS[(c.now - 1).to_u64()].what } }
+
+/// 10 ms go by.
+pub fn Chance.tick(mut c: Chance, m: Moment) {
+    if c.now != 0 {
+        let e = EVENTS[(c.now - 1).to_u64()]
+        c.t += 1
+        c.left -= 1
+        if m.tap && !c.tapped && e.tapped != 0 && c.left > 0 {
+            c.tapped = true
+            c.left = e.tapped
+        }
+        if !m.free && c.left > LEAVES { c.left = LEAVES }
+        if c.left == 0 {
+            c.last = c.now
+            c.now = 0
+            c.tapped = false
+            c.wait = BREAK + c.roll(BREAK_MORE)
+        }
+        return
+    }
+    if c.last == 0 && c.wait == 0 {
+        // Just switched on. Not at once.
+        c.wait = BREAK / 2 + c.roll(BREAK_MORE)
+        c.last = 255
+    }
+    if c.wait > 0 { c.wait -= 1 }
+    if c.wait > 0 || !m.free { return }
+    let all: u32 = 0
+    for i in 0..EVENTS.len() { all += c.odds(i, m.night) }
+    if all == 0 { return }
+    let at = c.roll(all)
+    for i in 0..EVENTS.len() {
+        let w = c.odds(i, m.night)
+        if at < w {
+            c.now = i.to_u32() + 1
+            c.t = 0
+            c.left = EVENTS[i].long
+            return
+        }
+        at -= w
+    }
+}
+
+/// Never the same one twice in a row, unless it is the only one there is.
+priv fn Chance.odds(c: Chance, i: u64, night: bool) -> u32 {
+    let e = EVENTS[i]
+    if !(if night { e.by_night } else { e.by_day }) { return 0 }
+    let choices: u32 = 0
+    for o in EVENTS { if if night { o.by_night } else { o.by_day } { choices += 1 } }
+    if c.last == i.to_u32() + 1 && choices > 1 { 0 } else { e.weight }
+}
+
+/// For the page. `m`: bit 0 free, 1 night, 2 a tap on the surprise. Result: bits 0-7 the surprise or 0,
+/// 8 tapped, 9 leaving soon, 16-31 ticks since it began.
+@export("surprise_tick")
+pub fn surprise_tick(mut c: Chance, m: u32) -> u32 {
+    c.tick(Moment { free: m & 1 != 0, night: m & 2 != 0, tap: m & 4 != 0 })
+    let code: u32 = match c.what() { .None => 0, .Butterfly => 1, .Bubble => 2, .Ladybird => 3, .Hiccup => 4, .Hum => 5, .Giggle => 6, .Star => 7 }
+    code | bit(c.tapped, 8) | bit(c.now != 0 && c.left <= LEAVES, 9) | (c.t << 16)
+}
+
+/// Another day: the page gives a number of its own.
+@export("surprise_seed")
+pub fn surprise_seed(mut c: Chance, seed: u32) { c = Chance { dice: seed } }

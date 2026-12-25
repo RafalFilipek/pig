@@ -5,7 +5,7 @@ const KEYS=[[1,"Pogłaszcz"],[2,"Ręka przy nosku"],[6,"Dotknij noska"],[16,"Prz
 const MOODS=[["Dendi","Pogłaszcz ją albo dotknij noska."],["Idzie!","Głaskanie zaczyna spacer."],["Tańczy!","W przód, w tył, w rytmie."],["Wącha","Trzymaj rękę dalej, zaraz kichnie."],["A psik!","Na zdrowie!"],["Przytula się","Nie puszczaj noska."],["Buziak!","Należał się."],["Je","Mniam, mniam."],["Nudzi się","Zostawiona sama w końcu zaśnie."],["Śpi","Obudzi ją „wstawaj” albo przycisk na obroży."],["Au!","Nóżki stanęły w 30 ms."],["Zmiana!","Głaskanie zaczyna teraz"],["Słucha Cię","Powiedz, co ma zrobić."],["Cieszy się!","Miło Cię widzieć."],["Hopsa!","Skacze wysoko."],["Salto!","Fikołek w powietrzu."],["Ble!","Jedna z trzech min."],["Balonik!","Jedna z trzech min."],["Foch!","Jedna z trzech min."],["Już wie!","Zaraz to zrobi."],["Pora spać","Ciii…"],["Kto tam?","Powiedz „wstawaj”."]];
 const SIGN={2:"♪",3:"?",4:"z",5:"~",6:"✦",7:"♥",8:"♥",10:"♪",11:"!",14:"♥",18:"✦"},VOICE={2:.4,3:.9,4:1,6:.75,11:.5,14:.7};
 // Where things live in the core's memory; the pig's own page comes first.
-const PIG=65280,EAR=65536,SOUND=0xa8000,TREES=0xaa000,GREY=0xe8000,SPOTS=0xf0000,GRID=0x100000,SLOTS=0x400000,CORNERS=0x700000,TRIS=0x880000,END=0x9a0000,VOICE1=10412,OLD1=6252,KNOWN=54*VOICE1,KEY="dendi-ear-3",OLD="dendi-ear-2";
+const PIG=65280,CHANCE=65472,EAR=65536,SOUND=0xa8000,OWN=0xa8800,TREES=0xaa000,GREY=0xe8000,SPOTS=0xf0000,GRID=0x100000,SLOTS=0x400000,CORNERS=0x700000,TRIS=0x880000,END=0x9a0000,VOICE1=10412,OLD1=6252,KNOWN=54*VOICE1,KEY="dendi-ear-3",OLD="dendi-ear-2";
 let deaf=true,e,D,ac,down=new Map(),power="ON",speed=1,held=0,least=0,legs=0,snout=0,phase=0,now=0,off=false,mood=0,sound=true,face=0,camFace=0,hand=0,ears=false,eyes=false,light=false,heard="",heardAt=0,left=0,level=0,again=false,plan=0,hearing=false,huhAt=-9e9,firstAt=-9e9,sleepy=false,lesson=false,talkTill=0,talkFrom=0;
 const said=[],trace=[],gaze={x:0,y:0,till:0};
 
@@ -16,7 +16,7 @@ function wake(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext
 // What she says when a mood begins. Without a recording the piglet sound of the clip does.
 const LINES={1:"come",2:"dance",4:"sneeze",5:"hug",6:"kiss",7:"eat",8:"beg",9:"night",10:"ouch",13:"joy",14:"jump",15:"flip",16:"tongue",17:"puff",18:"grump",20:"tired"};let spoke=-1;
 function tick(){
-  if(lesson){legs=snout=0;return} // Quiet in class: she would hear herself.
+  if(lesson){legs=snout=0;chance();return} // Quiet in class: she would hear herself.
   now++;
   if(power==="OFF"){legs=snout=0}
     const on=power!=="OFF";
@@ -36,14 +36,36 @@ function tick(){
     if(m!==spoke){const was=spoke;spoke=m;if(was>=0)V.say(m===11&&(was===9||was===21)?"wake":LINES[m])}
     off=(a>>>24&1)===1;ears=(a>>>25&1)===1;eyes=(a>>>26&1)===1;light=(a>>>27&1)===1;
   }
+  chance();
   if(least>0&&--least===0)gather();
   phase+=(mood===14||mood===15?0:legs)/60*.12;trace.push([legs,snout]);if(trace.length>800)trace.shift();
 }
+// Small surprises: surprise.blood says what and when, this gives them a sound and a moment for her line.
+const EVENT=[,["butterfly",30],["bubble",31],["ladybird",32],["hiccup",33],["hum",34],["giggle",25],["star",35]];let event=0,surprise=0,poked=false,shows=null,turns=0;
+function chance(){
+  const idle=mood===0||mood===8||mood===9,talk=level>.2&&!V.speaking,free=idle&&power==="ON"&&!lesson&&!light&&!talk&&!down.size&&!hand&&$("adult").hidden&&(event||!V.speaking);
+  const s=e.surprise_tick(CHANCE,(free?1:0)|(mood===9||mood===20||mood===21?2:0)|(poked?4:0)),k=s&255,t=s>>>16;poked=false;event=s;
+  if(k!==surprise){surprise=k;if(k){turns++;if(k===4)D.hic();if(k===6)D.wriggle();if(k!==2)V.clip(EVENT[k][1])}}
+  if(k===4&&t===50)D.hic();if(k===5&&t%60===20)D.puff("♪",1,Math.random()-.5);
+  // Every other time she says something about it, once it is there. Asleep she says nothing.
+  if(k&&k<7&&t===(k===1?230:k<4?120:70)&&turns%2&&!(s>>8&3))V.say(EVENT[k][0]);
+  if(s>>8&1&&!(shows>>8&1)){V.clip(k===2?31:30);if(k!==2)D.puff("♥",3)}shows=s;
+}
+// The music that fits. Asleep, a last quarter of a minute of it, then only her breath.
+let gladTill=0,sleptAt=0;
+function music(){
+  if(mood===9){if(!sleptAt)sleptAt=now||1}else sleptAt=0;
+  if([1,3,5,6,11,13,14,15,16,17,18].includes(mood))gladTill=now+800*speed;
+  V.music(power!=="ON"||mood===2||mood===20||mood===21||(mood===9&&now-sleptAt>1500)||off?null:mood===9?2:now<gladTill?1:0,lesson||power!=="ON");
+}
+const KEEP="dendi-music",tunes=v=>{V.tunes=v;$("tunes").innerHTML=PICS[v?"notes":"hush"];$("tunes").setAttribute("aria-pressed",v)};
+{let v=true;try{v=localStorage.getItem(KEEP)!=="0"}catch{}tunes(v)}
+$("tunes").onclick=()=>{wake();tunes(!V.tunes);V.clip(24);try{localStorage.setItem(KEEP,V.tunes?"1":"0")}catch{}};
 function gather(){held=0;for(const s of down.values())held|=s;for(const b of $("keys").querySelectorAll("[data-s]"))b.classList.toggle("on",(held&b.dataset.s)==b.dataset.s)}
 function press(id,s){wake();down.set(id,s);least=0;gather()}
 function release(id){if(down.delete(id))least=8*speed}
 
-let last=0,debt=0,shown="";
+let last=0,debt=0,shown="",S,drawn=0;
 function frame(t){debt=Math.min(debt+(t-last)/10*speed,60*speed);last=t;while(debt>=1){tick();debt--}draw(t);requestAnimationFrame(frame)}
 function draw(t){
   const m=e.pig_mood(PIG),dance=m>>8&1;mood=m&255;const sleep=mood===9||mood===21||power==="OFF",on=power!=="OFF";
@@ -52,6 +74,7 @@ function draw(t){
   if(h+s!==shown){shown=h+s;$("mood").textContent=h;$("say").textContent=s}$("top").classList.toggle("night",sleep&&!lesson);
   if(performance.now()>gaze.till){gaze.x=Math.sin(t/2300)*.35;gaze.y=Math.sin(t/3100)*.15}
   const talk=mood!==2&&(now<talkTill||V.speaking)?.45+.55*Math.abs(Math.sin((now-talkFrom)/7)):0;
+  const seen=S.draw(event,Math.min(.05,(t-drawn)/1000));drawn=t;if(seen&&(surprise<4)&&!sleep)Object.assign(gaze,{x:seen.x,y:seen.y,till:performance.now()+120});music();
   D.draw({mood:lesson?12:mood,legs,snout,phase,light:light||lesson,sleep:sleep&&!lesson,t:m>>>16,plan,hear:hearing||(lesson&&live)?level:0,huh:(performance.now()-huhAt)/1000,wide:light&&!lesson,gaze,talk,strip:lesson?$("lesson").getBoundingClientRect().top-$("stage").getBoundingClientRect().top:0,listen:mood===12||lesson,dance});
   if(!$("adult").hidden&&document.querySelector("details").open)chart(on);
 }
@@ -95,7 +118,7 @@ function chart(on){
 
 // Fingers on Dendi herself.
 const view=$("view"),spot=v=>{const b=view.getBoundingClientRect();return[(v.clientX-b.left)/b.width*2-1,1-(v.clientY-b.top)/b.height*2]};
-view.addEventListener("pointerdown",v=>{const q=D.hit(...spot(v));if(q){press(v.pointerId,q.s);view.setPointerCapture(v.pointerId)}});
+view.addEventListener("pointerdown",v=>{const p=spot(v);if(S.hit(...p)){wake();poked=true;return}const q=D.hit(...p);if(q){press(v.pointerId,q.s);view.setPointerCapture(v.pointerId)}});
 view.addEventListener("pointermove",v=>{const[x,y]=spot(v);if(!camFace)Object.assign(gaze,{x,y,till:performance.now()+1500})});
 for(const n of["pointerup","pointercancel","lostpointercapture"])view.addEventListener(n,v=>release(v.pointerId));
 view.addEventListener("contextmenu",v=>v.preventDefault());
@@ -153,7 +176,7 @@ const taught=()=>[0,1].some(p=>count(0,p)===3&&ALL.some(w=>w&&count(w,p)===3));
 const marks=()=>{for(const b of $("play").querySelectorAll(".say"))b.classList.toggle("new",!knows(b.dataset.w-1))};
 const hint=t=>{$("hint").textContent=t;heard=t;heardAt=now};
 const blocked=x=>x?.name==="NotFoundError"?"Nie widzę tu takiego urządzenia.":"Brak zgody. Jeśli właśnie ją dajesz, stuknij jeszcze raz. W aplikacji Claude strony jej nie dostaną: skopiuj link i wklej go w Safari lub Chrome.";
-function listen(chunk){
+function listen(chunk,own){
   // Her ears stay open over her own music and voice, but she is stricter then. They close for her own
   // answer, and for the recorded lines in which she says a word she knows herself.
   deaf=lesson?(state!=="rec"&&state!=="prep")||V.speaking:!(ears&&power!=="OFF")||V.guarded||(light&&V.speaking);e.ear_wary(EAR,V.sounding?1:0);if(deaf){lag=15;level=0;live=false;e.ear_deafen(EAR);tape=[];return}
@@ -161,18 +184,20 @@ function listen(chunk){
   if(lesson&&!live){live=true;show("rec")} // Only now is it the child's turn.
   tape.push(chunk);if(tape.length>90)tape.shift();
   new Float32Array(e.memory.buffer,SOUND,320).set(chunk);
-  const got=e.ear_hear(EAR,SOUND,320),l=Math.max(0,Math.min(1,(e.ear_level(EAR)-6)/36));if(!lesson)V.duck(l>.2);level+=(l-level)*(l>level?.6:.12);
+  new Float32Array(e.memory.buffer,OWN,320).set(own);
+  const got=e.ear_hear_over(EAR,SOUND,320,OWN,320),l=Math.max(0,Math.min(1,(e.ear_level(EAR)-6)/36));if(!lesson)V.duck(l>.2&&!V.speaking,light);level+=(l-level)*(l>level?.6:.12);
   $("meter").style.transform=`scaleX(${l})`;$("rec").style.setProperty("--k",level.toFixed(2));
   if(lesson){if(got){played=tape;show("heard");replay()}else if(++waited===300){waited=0;$("say2").textContent="Nic nie słyszę. Powiedzcie to głośniej, jedno słowo.";V.say("quiet")}}
   else if(got)said.push(got>1?got-1:UNKNOWN);
 }
-function stopMic(){mic?.stream.getTracks().forEach(t=>t.stop());mic?.node.disconnect();mic=null;rest=[];$("mic").setAttribute("aria-pressed","false");$("meter").style.transform="scaleX(0)";route("playback")}
+function stopMic(){mic?.stream.getTracks().forEach(t=>t.stop());mic?.node.disconnect();if(mic)V.all.disconnect(mic.both);mic=null;rest=[];$("mic").setAttribute("aria-pressed","false");$("meter").style.transform="scaleX(0)";route("playback")}
 async function startMic(){
   wake();if(mic)return true;route("play-and-record");
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}})}catch(x){route("playback");hint(blocked(x));return false}
-  const src=ac.createMediaStreamSource(stream),node=ac.createScriptProcessor(2048,1,1),step=ac.sampleRate/16000;let at=0,sum=0,n=0;
-  node.onaudioprocess=v=>{for(const x of v.inputBuffer.getChannelData(0)){sum+=x;n++;at++;if(at>=step){at-=step;rest.push(sum/n);sum=n=0;if(rest.length===320){listen(rest);rest=[]}}}};
-  src.connect(node);node.connect(ac.destination);mic={stream,node};$("mic").setAttribute("aria-pressed","true");return true;
+  const src=ac.createMediaStreamSource(stream),node=ac.createScriptProcessor(2048,2,1),both=ac.createChannelMerger(2),step=ac.sampleRate/16000;let at=0,sum=0,mine=0,n=0,own=[];
+  // Left is the microphone, right is what she plays herself.
+  node.onaudioprocess=v=>{const l=v.inputBuffer.getChannelData(0),r=v.inputBuffer.getChannelData(1);for(let i=0;i<l.length;i++){sum+=l[i];mine+=r[i];n++;at++;if(at>=step){at-=step;rest.push(sum/n);own.push(mine/n);sum=mine=n=0;if(rest.length===320){listen(rest,own);rest=[];own=[]}}}};
+  src.connect(both,0,0);V.all.connect(both,0,1);both.connect(node);node.connect(ac.destination);mic={stream,node,both};$("mic").setAttribute("aria-pressed","true");return true;
 }
 $("mic").onclick=async()=>{if(mic){stopMic();hint("Mikrofon wyłączony.");return}if(!taught()){openLesson();return}if(await startMic())hint("Powiedz „Dendi”. Gdy pokaże obrazki, powiedz, co ma zrobić.")};
 
@@ -263,6 +288,7 @@ let TREE_BYTES=0;
 (async()=>{
   if(!window.THREE){$("mood").textContent="Brak połączenia";$("say").textContent="Nie wczytała się biblioteka 3D. Odśwież stronę.";return}
   e=(await WebAssembly.instantiate(bytes(DENDI.wasm),{})).instance.exports;
+  V.core(bytes(DENDI.wasm));e.surprise_seed(CHANCE,Math.random()*4294967295>>>0);
   e.memory.grow(Math.ceil((END-e.memory.buffer.byteLength)/65536));
   const trees=bytes(DENDI.trees);TREE_BYTES=trees.length;new Uint8Array(e.memory.buffer,TREES,TREE_BYTES).set(trees);
   try{
@@ -274,8 +300,9 @@ let TREE_BYTES=0;
   const skin=[0,1,2,3,4,5].map(i=>{const n=[56,90,50,50,44,44][i],r=e.shape_skin(i,n,GRID,n**3,SLOTS,n**3,CORNERS,42000*9,TRIS,262144),v=Number(r&0xffffffffn),t=Number(r>>32n);
     const a=new Float32Array(e.memory.buffer,CORNERS,v*9).slice();for(let k=0;k<a.length;k+=9)for(let c=6;c<9;c++)a[k+c]=Math.max(0,a[k+c])**2.2;return[a,new Uint32Array(e.memory.buffer,TRIS,t).slice()]});
   try{D=Dendi3D(view,skin)}catch{$("mood").textContent="Brak WebGL";$("say").textContent="Ta przeglądarka nie pokaże Dendi w 3D.";return}
+  S=Surprises(D);
   if(taught())$("teach").textContent="Lekcje słów";marks();
-  if(location.hash==="#test")window.TEST={V,said,D,core:e,show,startMic,get level(){return level},get hearing(){return hearing},get word(){return word},get left(){return left},get deaf(){return deaf},get lag(){return lag},get lesson(){return lesson},get state(){return state},get mic(){return!!mic}};
+  if(location.hash==="#test")window.TEST={V,S,EAR,CHANCE,get event(){return event},said,D,core:e,show,startMic,get level(){return level},get hearing(){return hearing},get word(){return word},get left(){return left},get deaf(){return deaf},get lag(){return lag},get lesson(){return lesson},get state(){return state},get mic(){return!!mic}};
   requestAnimationFrame(t=>{last=t;frame(t)});
 })();
 }

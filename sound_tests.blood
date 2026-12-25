@@ -1,0 +1,45 @@
+namespace pig
+
+priv fn peak(x: [f32]) -> f32 {
+    let top: f32 = 0.0
+    for v in x { top = std.num.max(top, v.abs()) }
+    top
+}
+
+/// The biggest jump between neighbours, where a click would be.
+priv fn click(x: [f32]) -> f32 {
+    let top: f32 = 0.0
+    for i in 1..x.len() { top = std.num.max(top, (x[i] - x[i - 1]).abs()) }
+    top
+}
+
+test "sounds: every one is heard, none is loud, clicks or stops halfway" {
+    let out: Vec<f32> = std.Vec.filled(SOUND_RATE.to_u64() * 13, 0.0)
+    for code: u32 in 0..SOUNDS + 4 {
+        let n = sound_clip(code, mut out).to_u64()
+        let known = (code >= 2 && code <= 25) || (code >= 30 && code <= 35)
+        assert (n > 0) == known
+        if !known { continue }
+        assert peak(out[0..n]) > 0.05 && peak(out[0..n]) < 0.8
+        assert out[0].abs() < 0.01 && peak(out[n - 40..n]) < 0.02 && peak(out[n..n + 4000]) < 0.02
+        // The puffs of air are noise and change faster than any tone here.
+        assert click(out[0..n]) < 0.3
+    }
+}
+
+test "music: quiet, without clicks, the same for the same seed and different for another" {
+    let a: Vec<f32> = std.Vec.filled(SOUND_RATE.to_u64() * 6, 0.0)
+    let b: Vec<f32> = std.Vec.filled(SOUND_RATE.to_u64() * 6, 0.0)
+    for tune: u32 in 0..3 {
+        let other: u32 = 0
+        for bar: u32 in 0..8 {
+            let n = sound_bar(tune, bar, 1, mut a).to_u64()
+            assert n > sound_beat(tune).to_u64() && peak(a[0..n]) > 0.03 && peak(a[0..n]) < 0.4 && click(a[0..n]) < 0.06
+            let _ = sound_bar(tune, bar, 1, mut b)
+            assert a == b
+            let _ = sound_bar(tune, bar, 2, mut b)
+            if a != b { other += 1 }
+        }
+        assert other == 8
+    }
+}

@@ -31,6 +31,7 @@ priv fn deaf() -> Ear {
         known: [quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone()],
         now: quiet.clone(), last: quiet.clone(), pcm: [0.0; 400], filled: 0, room: 0.0, level: 0.0, frames: 0, loud: 0, quiet: 0, phase: 0, wary: 0, score: 0.0, limit: 0.0,
         re: [0.0; 512], im: [0.0; 512], mel: [0.0; 20], hiss: [0.0; 20], peak: 0.0, above: [0.0; 201], row: [0.0; 201],
+        own_pcm: [0.0; 400], own: [[0.0; 20]; 24], own_at: 0, own_frames: 0, leak: [0.0; 20],
     }
 }
 
@@ -125,4 +126,34 @@ test "ear: a word cut by the pig's own noise is forgotten" {
     let heard = Heard.Nothing
     for _ in 0..8000 { heard = e.hear([0.0]) }
     assert heard == .Nothing
+}
+
+/// Her own music at sample `i`: short notes, 24 to a tune.
+priv fn note(i: u32) -> f32 {
+    let n = i / 6400
+    let hz = [523.0f32, 784.0, 659.0, 880.0][(n % 4).to_u64()]
+    let t = (i % 6400).to_f32() / 16000.0
+    0.05 * std.f32.exp(-6.0 * t) * std.f32.sin(6.2831853 * ((hz * t) % 1.0))
+}
+
+test "ear: her own music neither hides a word nor makes one up" {
+    let e = taught()
+    let heard: u32 = 0
+    let right: u32 = 0
+    let phase: [f32; 2] = [0.0, 0.0]
+    // 20 s of music, coming back half as loud and 0.1 s late; the word is said at 12 s.
+    for i: u32 in 0..320000 {
+        let x = if i >= 1600 { note(i - 1600) * 0.5 } else { 0.0 }
+        if i >= 192000 && i < 199500 {
+            let part = (i - 192000).to_f32() / 7500.0
+            phase[0] = (phase[0] + (300.0 + 200.0 * part) / 16000.0) % 1.0
+            phase[1] = (phase[1] + (900.0 + 1300.0 * part) / 16000.0) % 1.0
+            x += 0.1 * (std.f32.sin(6.2831853 * phase[0]) + std.f32.sin(6.2831853 * phase[1]))
+        }
+        match e.hear_over([x], [note(i)]) {
+            .Known { word } => { heard += 1; if word == 1 && i > 199500 && i < 210000 { right += 1 } }
+            .Nothing | .Stranger => {}
+        }
+    }
+    assert heard == 1 && right == 1
 }

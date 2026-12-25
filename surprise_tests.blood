@@ -1,0 +1,61 @@
+namespace pig
+
+// Random days, thousands of moments each: what may never happen around Dendi.
+
+test "surprises: one at a time, long breaks, never while somebody talks, night things only at night" {
+    verify.property(.{ name: "day", trials: 200 }) { mut tape =>
+        let c = Chance { dice: tape.pick(4000000000).to_u32() }
+        let ok = true
+        let since: u32 = 0
+        let before: u32 = 0
+        for _ in 0..40 {
+            let m = Moment { free: tape.pick(4) != 0, night: tape.pick(3) == 0, tap: tape.pick(5) == 0 }
+            let busy: u32 = 0
+            for _ in 0..tape.pick(3000) {
+                let was = c.now
+                c.tick(m)
+                since += 1
+                busy = if m.free { 0 } else { busy + 1 }
+                if was != 0 && c.now != 0 && was != c.now { ok = false }
+                if was != 0 && c.now == 0 { since = 0; before = was }
+                if was == 0 && c.now != 0 {
+                    if !m.free || since < BREAK / 2 || (before != 0 && since < BREAK) { ok = false }
+                    if (c.what() is .Star) != m.night { ok = false }
+                    if before == c.now && !m.night { ok = false }
+                }
+                if busy > LEAVES && c.now != 0 { ok = false }
+            }
+        }
+        ok
+    }
+}
+
+test "surprises: in an hour of a free day all of them come, about two a minute at most" {
+    for seed: u32 in 1..20 {
+        let c = Chance { dice: seed * 7919 }
+        let met: [u32; 8] = [0; 8]
+        for _ in 0..360000 {
+            let was = c.now
+            c.tick(Moment { free: true })
+            if was == 0 && c.now != 0 { met[c.now.to_u64()] += 1 }
+        }
+        let all: u32 = 0
+        for i in 1..7 { assert met[i] > 0; all += met[i] }
+        assert met[7] == 0 && all > 70 && all < 160
+    }
+}
+
+test "surprises: a tap pops the bubble at once and only once" {
+    let c = Chance { now: 2, left: 900 }
+    c.tick(Moment { free: true, tap: true })
+    assert c.tapped && c.left == 60
+    for _ in 0..60 { c.tick(Moment { free: true, tap: true }) }
+    assert c.what() is .None && c.wait >= BREAK
+}
+
+test "surprises: the same seed gives the same day" {
+    let a = Chance { dice: 5 }
+    let b = Chance { dice: 5 }
+    for i: u32 in 0..50000 { let m = Moment { free: i % 7000 > 500, night: i > 30000 }; a.tick(m); b.tick(m) }
+    assert a == b
+}
