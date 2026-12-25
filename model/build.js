@@ -25,6 +25,8 @@ for (const m of made) { const { ob, n } = m, col = new Float32Array(n * 4);
   const near = Array.from({ length: n }, () => []); { let at = 0; for (const l of m.all) { for (const f of l.F) f.forEach((v, i) => { const w = f[(i + 1) % f.length]; near[at + v].push(at + w); near[at + w].push(at + v); }); at += l.P.length; } }
   let a = Float32Array.from({ length: n }, (_, i) => m.ao[i * 4]); const hid = a.map(x => x < .02 ? 1 : 0);
   for (let k = 0; k < 12; k++) a = a.map((x, i) => { if (!hid[i]) return x; let s = 0, c = 0; for (const j of near[i]) if (a[j] > .02) { s += a[j]; c++; } return c ? s / c : x; });
+  // The root of a part takes the light of the ring above it: its own edge lies in the skin and bakes dark.
+  { let at = 0; for (const l of m.all) { if (l.rows) for (let i = 0; i < l.rows * 2; i++) a[at + i] = a[at + l.rows * 2 + i % l.rows]; at += l.P.length; } }
   for (let k = 0; k < 2; k++) a = a.map((x, i) => { let s = x * 2, c = 2; for (const j of near[i]) { s += a[j]; c++; } return s / c; });
   for (let i = 0; i < n; i++) { const o = Math.min(1, a[i] * 1.08), k = .30 + .70 * o; const c = m.rgb[i];
     // Light bounces inside skin: shadows keep their red longer than their green and blue.
