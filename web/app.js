@@ -156,7 +156,7 @@ const blocked=x=>x?.name==="NotFoundError"?"Nie widzę tu takiego urządzenia.":
 function listen(chunk){
   // Her ears stay open over her own music and voice, but she is stricter then. They close for her own
   // answer, and for the recorded lines in which she says a word she knows herself.
-  deaf=lesson?state!=="rec"||V.speaking:!(ears&&power!=="OFF")||V.guarded||(light&&V.speaking);e.ear_wary(EAR,V.sounding?1:0);if(deaf){lag=15;level=0;live=false;e.ear_deafen(EAR);tape=[];return}
+  deaf=lesson?(state!=="rec"&&state!=="prep")||V.speaking:!(ears&&power!=="OFF")||V.guarded||(light&&V.speaking);e.ear_wary(EAR,V.sounding?1:0);if(deaf){lag=15;level=0;live=false;e.ear_deafen(EAR);tape=[];return}
   if(lag>0){lag--;return}
   if(lesson&&!live){live=true;show("rec")} // Only now is it the child's turn.
   tape.push(chunk);if(tape.length>90)tape.shift();

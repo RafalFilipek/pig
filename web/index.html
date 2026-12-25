@@ -22,10 +22,11 @@ body{height:100vh;height:100svh;display:flex;flex-direction:column}
 #cam{position:absolute;right:12px;top:12px;width:72px;height:72px;border-radius:50%;object-fit:cover;transform:scaleX(-1);border:4px solid #fff;z-index:1}
 #stage svg,.pic svg,#lesson svg{display:block;width:100%;height:100%}
 /* The sign at the bottom says what her ears are doing. Every state has its own shape, size and movement. */
-#sign{position:absolute;left:50%;bottom:14px;width:112px;height:112px;margin-left:-56px;padding:0;background:none;color:#43162a;border-radius:50%;z-index:3;-webkit-tap-highlight-color:transparent}
+/* In the corner, so that it never covers her. */
+#sign{position:absolute;left:22px;bottom:22px;width:104px;height:104px;padding:0;background:none;color:#43162a;border-radius:50%;z-index:3;-webkit-tap-highlight-color:transparent}
 #sign b{position:absolute;inset:0;border-radius:50%;background:#fff;border:6px solid #ff9db0;padding:12px;transition:border-radius .35s,transform .25s,background .35s;transform:scale(calc(1 + var(--k)*.22))}
 #sign i{position:absolute;inset:0;border-radius:50%;border:7px solid #ffc93d;opacity:0}
-#sign svg.ring{position:absolute;inset:-15px;width:142px;height:142px;transform:rotate(-90deg);display:none}
+#sign svg.ring{position:absolute;inset:-15px;width:134px;height:134px;transform:rotate(-90deg);display:none}
 #sign .ring circle{fill:none;stroke-width:13}#sign .ring .left{stroke:#2fae5a;stroke-linecap:round}#sign .ring .all{stroke:#fff}
 #sign .hand{position:absolute;width:56px;height:56px;right:-26px;bottom:-8px;display:none}
 #sign[data-s=wait] b{animation:breathe 2.6s ease-in-out infinite}
@@ -34,7 +35,7 @@ body{height:100vh;height:100svh;display:flex;flex-direction:column}
 #sign[data-s=listen] b{border-color:#2fae5a;animation:none}#sign[data-s=listen] .ring{display:block}
 #sign[data-s=busy]{pointer-events:none}#sign[data-s=busy] b{border-radius:26px;border:5px dashed #a99bb8;background:#ece6f2;transform:scale(.68)}
 #sign[data-s=sleep] b{border-radius:34px;border-color:#6a7bff;background:#e6e9ff}#sign[data-s=sleep] .hand,#sign[data-s=off] .hand{display:block;animation:press 1.8s ease-in-out infinite}
-#sign[data-s=off] b{border-radius:34px;border-color:#43162a}
+#sign[data-s=off],#sign[data-s=sleep]{transform:scale(.84);transform-origin:0 100%}#sign[data-s=off] b{border-radius:34px;border-color:#43162a}
 #sign.puzzled b{animation:sway 1.1s ease-in-out}
 #fly{position:absolute;left:0;top:0;width:104px;height:104px;padding:8px;border-radius:50%;background:#fff;border:6px solid #2fae5a;z-index:4;pointer-events:none}
 /* "Hm? Say it to me again": an ear she turns towards you. */
@@ -86,7 +87,7 @@ details{margin:24px 0 32px}summary{cursor:pointer;font-weight:700;min-height:44p
 #lesson{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);border-radius:28px 28px 0 0;box-shadow:0 -10px 40px #0005;padding:12px 16px max(14px,env(safe-area-inset-bottom));max-height:92vh;max-height:92svh;overflow:auto}
 #lesson>div{max-width:560px;margin:auto;text-align:center}#head{display:flex;justify-content:space-between;align-items:center;gap:8px}#head button{min-width:60px;min-height:60px;padding:6px 10px;font-size:13px;line-height:1.1}#head svg{width:34px;height:34px;margin:auto}
 #card{position:relative;width:min(38vh,210px);aspect-ratio:1;margin:4px auto 0;padding:14px;border-radius:44px;background:#fff;border:6px solid #ff9db0}
-#word{margin:2px 0 0;font-size:17px;font-weight:700}#say2{margin:0 0 4px;font-size:14px;min-height:1.45em}
+#word{margin:2px 0 0;font-size:17px;font-weight:700}#say2{margin:12px 0 4px;font-size:14px;min-height:1.45em}
 #stars{display:flex;justify-content:center;gap:10px;margin:6px 0 10px}#stars span{width:58px;height:58px}#stars .full{animation:pop .6s cubic-bezier(.3,1.7,.5,1)}
 #rec{position:relative;width:128px;height:128px;padding:22px;border-radius:44px;background:var(--hot);color:var(--on);transition:border-radius .3s}
 #rec[data-s=ready]::after{content:"";position:absolute;inset:-8px;border-radius:52px;border:5px solid var(--hot);animation:breathe 1.9s ease-in-out infinite}
