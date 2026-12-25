@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><title>Symulator świnki</title>
-<meta name="claude:search" content="Dendi, interaktywna świnka w 3D stojąca na małej łące. Klepiesz ją, karmisz, dotykasz noska, uczysz swoim głosem trzech słów, a przez kamerę widzi Twoją twarz. Sterownik, słuch, wzrok i kształt napisane w Blood i skompilowane do WebAssembly.">
+<meta name="claude:search" content="Dendi, interaktywna świnka w 3D stojąca na małej łące. Klepiesz ją, karmisz, dotykasz noska, uczysz swoim głosem trzech słów, a przez kamerę widzi Twoją twarz i dłoń, którą możesz ją pogłaskać. Sterownik, słuch, wzrok i kształt napisane w Blood i skompilowane do WebAssembly.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <style>
@@ -29,13 +29,13 @@ button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}button.on,b
 details{margin:24px 0 32px}summary{cursor:pointer;font-weight:700;min-height:44px}#trace{display:block;width:100%;height:150px}
 </style>
 <main class="in">
-<div id="big" class="grid"><button id="teach">Naucz ją słów</button><button id="mic" aria-pressed="false">Mikrofon</button><button id="camera" aria-pressed="false">Kamera</button></div>
+<div id="big" class="grid"><button id="teach">Naucz ją słów</button><button id="mic" aria-pressed="false">Mikrofon</button><button id="camera" aria-pressed="false">Kamera</button><button id="palm" aria-pressed="false">Moja ręka</button></div>
 <div id="bar" aria-hidden="true"><div id="meter"></div></div><p id="hint" role="status">Dotykaj Dendi palcem albo przyciskami.</p>
 <h2>Baw się z nią</h2><div id="keys" class="grid"></div>
 <h2>Powiedz przyciskiem</h2><div id="talk" class="grid"></div>
 <div class="row"><div class="set" id="power" role="group" aria-label="Przełącznik na brzuchu"></div><div class="set" id="speed" role="group" aria-label="Tempo czasu"></div><div class="set"><button id="sound" aria-pressed="true">Dźwięk</button></div></div>
 <details><summary>Dla konstruktora</summary><p id="senses"></p><canvas id="trace" role="img" aria-label="Moc silnika nóżek i noska z ostatnich 8 sekund"></canvas>
-<p><small>Zachowanie, słuch, wzrok i kształt Dendi liczy kod w Blood, w jednym pliku WebAssembly. Strona tylko udaje silniki i głośnik. Dźwięk i obraz nie opuszczają tego urządzenia. Dane wykrywania twarzy: PICO, Nenad Markuš, licencja MIT.</small></p></details>
+<p><small>Zachowanie, słuch, wzrok i kształt Dendi liczy kod w Blood, w jednym pliku WebAssembly. Strona tylko udaje silniki i głośnik. Dźwięk i obraz nie opuszczają tego urządzenia. Dane wykrywania twarzy: PICO, Nenad Markuš, licencja MIT. Śledzenie dłoni: MediaPipe Hands, licencja Apache 2.0.</small></p></details>
 </main>
 <style>
 #lesson{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);border-radius:28px 28px 0 0;box-shadow:0 -10px 40px #0005;padding:14px 16px max(18px,env(safe-area-inset-bottom));max-height:88vh;overflow:auto}

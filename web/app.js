@@ -156,10 +156,43 @@ $("ok").onclick=()=>{
 
 // Camera: eye.blood looks for a face, but only when Dendi wants to look.
 let film,small=document.createElement("canvas"),twice=0;
-$("camera").onclick=async()=>{
-  const v=$("cam");if(film){film.getTracks().forEach(t=>t.stop());film=null;v.hidden=true;camFace=0;$("camera").setAttribute("aria-pressed","false");hint("Kamera wyłączona.");return}
-  wake();try{film=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}}})}catch(x){hint(blocked(x));return}
-  v.srcObject=film;v.hidden=false;await v.play().catch(()=>{});$("camera").setAttribute("aria-pressed","true");hint("Dendi Cię szuka. Popatrz na nią.");see();
+async function startFilm(){
+  if(film)return true;wake();
+  try{film=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}}})}catch(x){hint(blocked(x));return false}
+  const v=$("cam");v.srcObject=film;v.hidden=false;await v.play().catch(()=>{});$("camera").setAttribute("aria-pressed","true");see();return true;
+}
+function stopFilm(){film?.getTracks().forEach(t=>t.stop());film=null;$("cam").hidden=true;camFace=0;$("camera").setAttribute("aria-pressed","false");dropHand();handOn=false;$("palm").setAttribute("aria-pressed","false")}
+$("camera").onclick=async()=>{if(film){stopFilm();hint("Kamera wyłączona.")}else if(await startFilm())hint("Dendi Cię szuka. Popatrz na nią.")};
+
+// The hand. MediaPipe finds its joints in the picture; the glove then touches Dendi for real:
+// it presses the same sensors as a finger on the screen.
+let tracker,handOn=false,stroke=0,over=0,before=null,nap=0,onNose=false;
+const dropHand=()=>{hand=0;stroke=over=0;onNose=false;before=null;D?.hand(null)};
+function felt(r){
+  const m=r.multiHandLandmarks?.[0];if(!handOn||!m){dropHand();return}
+  const v=$("cam"),p=m.map(q=>({x:1-q.x,y:q.y,z:q.z}));p.aspect=v.videoWidth/v.videoHeight;
+  const q=D.hand(p),t=performance.now();
+  if(before)stroke=q.s===1&&!onNose?stroke*.94+Math.hypot(q.at.x-before.x,q.at.y-before.y):0;before={x:q.at.x,y:q.at.y};
+  over=q.s===16?over+1:0;
+  // On the nose, or close to it; letting go takes more distance than coming, so that it does not flicker.
+  onNose=q.nose<(onNose?1:.5);let s=onNose?6:q.nose<(hand&2?1.25:.95)?2:0;
+  if(stroke>.9){nap=t+200;stroke=0}if(t<nap)s|=1; // Resting a hand is not stroking.
+  if(over>8)s|=16;
+  hand=s;Object.assign(gaze,{x:q.x*.9,y:q.y*.8,till:t+400});
+}
+async function follow(){if(!handOn)return;const v=$("cam");try{if(v.videoWidth&&!document.hidden)await tracker.send({image:v})}catch{handOn=false;dropHand();$("palm").setAttribute("aria-pressed","false");hint("Śledzenie ręki przestało działać. Włącz je jeszcze raz.");return}setTimeout(follow,15)}
+$("palm").onclick=async()=>{
+  if(handOn){handOn=false;dropHand();$("palm").setAttribute("aria-pressed","false");hint("Ręka schowana.");return}
+  if(!await startFilm())return;
+  if(!tracker){
+    hint("Uczę się widzieć ręce. Za pierwszym razem to 12 MB, chwilę potrwa…");$("palm").disabled=true;
+    try{
+      await new Promise((ok,no)=>{const s=document.createElement("script");s.src="hand/hands.js";s.onload=ok;s.onerror=no;document.head.append(s)});
+      const h=new Hands({locateFile:f=>"hand/"+f});h.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.5});h.onResults(felt);await h.initialize();tracker=h;
+    }catch(x){console.warn(x);hint("Nie udało się włączyć śledzenia ręki w tej przeglądarce.");$("palm").disabled=false;return}
+    $("palm").disabled=false;
+  }
+  handOn=true;$("palm").setAttribute("aria-pressed","true");hint("Pokaż dłoń do kamery. Pogłaszcz Dendi po głowie albo przytrzymaj rękę przy nosku.");follow();
 };
 function see(){
   if(!film)return;const v=$("cam");
@@ -167,7 +200,7 @@ function see(){
     const tall=v.videoHeight>v.videoWidth,W=tall?120:160,H=tall?160:120;small.width=W;small.height=H;const g=small.getContext("2d",{willReadFrequently:true}),k=Math.max(W/v.videoWidth,H/v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;g.drawImage(v,(W-w)/2,(H-h)/2,w,h);
     const d=g.getImageData(0,0,W,H).data,m=new Uint8Array(e.memory.buffer,GREY,W*H);for(let i=0;i<m.length;i++)m[i]=(d[i*4]*2+d[i*4+1]*7+d[i*4+2])/10;
     const got=e.eye_find(TREES,TREE_BYTES,GREY,W*H,W,SPOTS,800);twice=got?twice+1:0;
-    if(twice>1){camFace=128;const f=new Float32Array(e.memory.buffer,SPOTS,4);Object.assign(gaze,{x:(.5-f[0])*2.4,y:(.45-f[1])*2,till:performance.now()+1200})}else if(!got)camFace=0;
+    if(twice>1){camFace=128;const f=new Float32Array(e.memory.buffer,SPOTS,4);if(!before)Object.assign(gaze,{x:(.5-f[0])*2.4,y:(.45-f[1])*2,till:performance.now()+1200})}else if(!got)camFace=0;
   }
   setTimeout(see,110);
 }
