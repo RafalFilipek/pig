@@ -11,7 +11,7 @@ pub const GONE: u32 = 300
 
 /// What the pig understands. The recognizer reports a word for one tick; `Unknown` is a word it does not know.
 @repr(C, u32) @derive(Copy, Eq, Hash, Show)
-pub enum Word { None, Dendi, Dance, Come, Jump, Flip, Face, Eat, Unknown }
+pub enum Word { None, Dendi, Dance, Come, Jump, Flip, Face, Eat, Wake, Sleep, Unknown }
 
 /// What the pig feels. One nose electrode gives two levels: a hand close to it, and a hand on it.
 @repr(C) @derive(Copy, Eq, Hash, Show)
@@ -35,13 +35,13 @@ pub fn Senses.from_bits(w: u32) -> Senses {
 
 pub fn Word.from_code(c: u32) -> Word {
     if c == 1 { .Dendi } else if c == 2 { .Dance } else if c == 3 { .Come }
-    else if c == 4 { .Jump } else if c == 5 { .Flip } else if c == 6 { .Face } else if c == 7 { .Eat } else if c == 8 { .Unknown }
+    else if c == 4 { .Jump } else if c == 5 { .Flip } else if c == 6 { .Face } else if c == 7 { .Eat } else if c == 8 { .Wake } else if c == 9 { .Sleep } else if c == 15 { .Unknown }
     else { .None }
 }
 
 /// The number the recognizer and the page know a word by.
 pub fn Word.code(w: Word) -> u32 {
-    match w { .None => 0, .Dendi => 1, .Dance => 2, .Come => 3, .Jump => 4, .Flip => 5, .Face => 6, .Eat => 7, .Unknown => 8 }
+    match w { .None => 0, .Dendi => 1, .Dance => 2, .Come => 3, .Jump => 4, .Flip => 5, .Face => 6, .Eat => 7, .Wake => 8, .Sleep => 9, .Unknown => 15 }
 }
 
 /// A debounced input: the level we believe, and how long the reading has disagreed with it.

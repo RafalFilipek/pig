@@ -38,5 +38,19 @@
  "learn_star": "learn_star.mp3",
  "learn_word": "learn_word.mp3",
  "learn_all": "learn_all.mp3",
- "learn_quiet": "learn_quiet.mp3"
+ "learn_quiet": "learn_quiet.mp3",
+ "say_wake": "say_wake.mp3",
+ "say_sleep": "say_sleep.mp3",
+ "wake_2": "wake_2.mp3",
+ "name_3": "name_3.mp3",
+ "idle_butterfly": "idle_butterfly.mp3",
+ "idle_bubble": "idle_bubble.mp3",
+ "idle_ladybird": "idle_ladybird.mp3",
+ "idle_hiccup": "idle_hiccup.mp3",
+ "idle_star": "idle_star.mp3",
+ "idle_hum": "idle_hum.mp3",
+ "idle_giggle": "idle_giggle.mp3",
+ "idle_nose": "idle_nose.mp3",
+ "sleep_2": "sleep_2.mp3",
+ "sleep_3": "sleep_3.mp3"
 }

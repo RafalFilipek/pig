@@ -96,7 +96,7 @@ priv fn say(mut p: Pig, word: Word) { let _ = p.tick(Senses { word }, HOME) }
 test "words: Dendi hears her name, then dances or comes" {
     let p = Pig {}
     say(mut p, .Dendi)
-    assert p.brain.mood == .Listen && hold(mut p, NOTHING, 50).last.light
+    assert p.brain.mood == .Listen && hold(mut p, NOTHING, 90).last.light
     say(mut p, .Dance)
     assert p.brain.mood == .Got && hold(mut p, NOTHING, 60).moods == [Mood.Got, Mood.Dance]
     let q = Pig {}
@@ -128,7 +128,7 @@ priv fn told(word: Word, wait: u32) -> Pig {
 
 test "words: jump and somersault, once each, on her own legs" {
     for (word, mood, clip) in [(Word.Jump, Mood.Jump, Clip.Jump), (Word.Flip, Mood.Flip, Clip.Flip)] {
-        let p = told(word, 60)
+        let p = told(word, 90)
         assert p.brain.mood == mood && p.brain.act(HOME).clip == clip
         assert hold(mut p, NOTHING, 10).last.legs > 0
         let s = hold(mut p, NOTHING, 400)
@@ -138,7 +138,7 @@ test "words: jump and somersault, once each, on her own legs" {
 
 test "words: blocked legs stop a jump and a somersault within 30 ms" {
     for word in [Word.Jump, Word.Flip] {
-        let p = told(word, 60)
+        let p = told(word, 90)
         let _ = hold(mut p, NOTHING, 5)
         assert hold(mut p, Senses { stall: true }, SURE).last.legs == 0
         assert p.brain.mood == .Ouch
@@ -147,7 +147,7 @@ test "words: blocked legs stop a jump and a somersault within 30 ms" {
 
 test "words: a funny face, one of three, chosen by the moment" {
     let met: Vec<Mood> = []
-    for wait: u32 in 60..63 {
+    for wait: u32 in 90..93 {
         let p = told(.Face, wait)
         assert p.brain.mood is .Tongue | .Puff | .Grump
         if !met.contains(p.brain.mood) { met.push(p.brain.mood) }
@@ -159,7 +159,7 @@ test "words: a funny face, one of three, chosen by the moment" {
 }
 
 test "words: called to eat, she eats without a bottle and finishes by herself" {
-    let p = told(.Eat, 60)
+    let p = told(.Eat, 90)
     let s = hold(mut p, NOTHING, 1100)
     assert s.moods == [Mood.Eat, Mood.Idle] && s.clips.contains(Clip.Slurp)
 }
@@ -170,11 +170,8 @@ test "words: no new command works without the name, nor during another trick" {
         say(mut p, word)
         assert p.brain.mood == .Idle
         for busy in [Word.Dance, Word.Come, Word.Jump, Word.Flip, Word.Face, Word.Eat] {
-            let q = told(busy, 60)
+            let q = told(busy, 90)
             let doing = q.brain.mood
-            assert !q.brain.act(HOME).ears
-            say(mut q, .Dendi)
-            let _ = hold(mut q, NOTHING, 3)
             say(mut q, word)
             assert q.brain.mood == doing
         }
@@ -184,42 +181,97 @@ test "words: no new command works without the name, nor during another trick" {
 test "showing: each word understood is reported once, and so is each one that is not" {
     let p = Pig {}
     let a = p.tick(Senses { word: .Dendi }, HOME)
-    assert a.took is .Dendi && !a.huh && a.clip is .Yes && !a.ears
+    assert p.brain.took() is .Dendi && !a.huh && a.clip is .Yes && !a.ears
     // Her own chirp is over before the microphone comes back.
-    assert hold(mut p, NOTHING, 39).last.ears == false && p.tick(NOTHING, HOME).ears
+    assert hold(mut p, NOTHING, 79).last.ears == false && p.brain.patience(HOME) == 1000 && p.tick(NOTHING, HOME).ears
     let b = p.tick(Senses { word: .Unknown }, HOME)
-    assert b.took is .None && b.huh && b.clip is .Huh && p.brain.mood == .Listen
-    let _ = hold(mut p, NOTHING, 100)
+    assert p.brain.took() is .None && b.huh && b.clip is .Huh && p.brain.mood == .Listen
+    let _ = hold(mut p, NOTHING, 200)
     // Asked once; the second time she only shows it and her patience runs on.
     let c = p.tick(Senses { word: .Unknown }, HOME)
     assert c.huh && c.clip is .None && p.brain.t > 0
     let d = p.tick(Senses { word: .Flip }, HOME)
-    assert d.took is .Flip && !d.huh && d.legs == 0 && d.clip is .Got
-    assert p.tick(NOTHING, HOME).took is .None
+    assert p.brain.took() is .Flip && !d.huh && d.legs == 0 && d.clip is .Got
+    let _ = p.tick(NOTHING, HOME)
+    assert p.brain.took() is .None
     // Before the name: nothing starts, but she shows that she heard.
     for word in [Word.Unknown, Word.Dance] {
         let q = Pig {}
         let e = q.tick(Senses { word }, HOME)
-        assert e.huh && e.took is .None && q.brain.mood == .Idle
+        assert e.huh && q.brain.mood == .Idle
     }
-    // Deaf is deaf: while busy she shows nothing.
-    let r = told(.Dance, 60)
+    // While busy, talk around her is not meant for her.
+    let r = told(.Dance, 90)
     assert !r.tick(Senses { word: .Unknown }, HOME).huh
 }
 
-test "the wire: every word has its own number" {
-    let words = [Word.None, Word.Dendi, Word.Dance, Word.Come, Word.Jump, Word.Flip, Word.Face, Word.Eat, Word.Unknown]
-    for i in 0..words.len() { assert Senses.from_bits(i.to_u32() << 8).word == words[i] && words[i].code() == i.to_u32() }
+test "words: she gives five whole seconds after her own voice, and again after asking" {
+    let p = Pig {}
+    say(mut p, .Dendi)
+    let open: u32 = 0
+    while p.brain.mood is .Listen { if p.tick(NOTHING, HOME).ears { open += 1 } }
+    assert open >= 499 && open <= 501 && p.brain.mood == .Joy
+    let q = Pig {}
+    say(mut q, .Dendi)
+    let _ = hold(mut q, NOTHING, 400)
+    say(mut q, .Unknown)
+    let more: u32 = 0
+    while q.brain.mood is .Listen { if q.tick(NOTHING, HOME).ears { more += 1 } }
+    assert more >= 499 && more <= 501
 }
 
-test "words: she does not hear over her own music, legs or snoring" {
-    let p = Pig {}
-    let _ = hold(mut p, BACK, 100)
-    say(mut p, .Dendi)
-    assert p.brain.mood == .Walk
-    let q = asleep()
+test "the wire: every word has its own number" {
+    let words = [Word.None, Word.Dendi, Word.Dance, Word.Come, Word.Jump, Word.Flip, Word.Face, Word.Eat, Word.Wake, Word.Sleep, Word.Unknown]
+    for w in words { assert Senses.from_bits(w.code() << 8).word == w }
+    assert words[9].code() == 9
+}
+
+test "words: her name stops the legs, the music and every game at once" {
+    for busy in [Word.Dance, Word.Come, Word.Jump, Word.Flip, Word.Face, Word.Eat, Word.Sleep] {
+        let p = told(busy, 90)
+        let _ = hold(mut p, NOTHING, 15)
+        let a = p.tick(Senses { word: .Dendi }, HOME)
+        assert p.brain.mood == .Listen && a.legs == 0 && a.snout == 0 && a.clip is .Yes && a.light
+        // And then she does the next thing.
+        let _ = hold(mut p, NOTHING, 90)
+        say(mut p, .Come)
+        assert hold(mut p, NOTHING, 61).moods == [Mood.Got, Mood.Walk]
+    }
+    // Also when a pat started it.
+    let q = Pig {}
+    let _ = hold(mut q, BACK, 100)
     say(mut q, .Dendi)
-    assert q.brain.mood == .Asleep
+    assert q.brain.mood == .Listen
+}
+
+test "bedtime: told to, she yawns, listens to a lullaby and falls asleep; a pat does not disturb it" {
+    let p = told(.Sleep, 90)
+    assert p.brain.mood == .Bedtime && p.brain.act(HOME).clip is .Yawn
+    let s = hold(mut p, BACK, 1000)
+    assert s.moods == [Mood.Bedtime, Mood.Asleep] && s.clips.contains(Clip.Lullaby) && s.last.legs == 0
+}
+
+test "bedtime: the waking word wakes her, alone or after the name; the name alone only makes her stir" {
+    for ticks in [10u32, 7000] {
+        let p = asleep()
+        let _ = hold(mut p, NOTHING, ticks)
+        let a = p.tick(Senses { word: .Wake }, HOME)
+        assert p.brain.mood == .Hello && a.legs == 0 && p.brain.took() is .Wake
+        let q = asleep()
+        let _ = hold(mut q, NOTHING, ticks)
+        say(mut q, .Dendi)
+        assert q.brain.mood == .Stir && hold(mut q, NOTHING, 100).last.ears
+        // No other command reaches her in bed.
+        say(mut q, .Dance)
+        assert q.brain.mood == .Stir
+        say(mut q, .Wake)
+        assert q.brain.mood == .Hello
+        let r = asleep()
+        say(mut r, .Dendi)
+        assert hold(mut r, NOTHING, 1000).moods == [Mood.Stir, Mood.Asleep]
+        say(mut r, .Dance)
+        assert r.brain.mood == .Asleep
+    }
 }
 
 test "face: one joy for each visit, not for each look" {

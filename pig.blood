@@ -7,20 +7,21 @@ pub struct Pig { pub skin: Skin = Skin {}, pub brain: Brain = Brain {} }
 /// 10 ms of life: raw readings in, orders for the motors and the speaker out.
 pub fn Pig.tick(mut p: Pig, raw: Senses, tempo: Tempo) -> Act {
     p.skin = p.skin.feed(raw, p.brain.looks(tempo))
-    let heard = p.brain.listens(tempo) && raw.word != p.brain.was.word && !(raw.word is .None)
+    // While she is busy or asleep, talk is not meant for her.
+    let heard = p.brain.mood is .Idle | .Beg | .Listen | .Stir && p.brain.listens(tempo) && raw.word != p.brain.was.word && !(raw.word is .None)
     p.brain = p.brain.next(p.skin.senses(raw.word), tempo)
     let a = p.brain.act(tempo)
-    Act { huh: heard && a.took is .None, ..a }
+    Act { huh: heard && p.brain.took() is .None, ..a }
 }
 
 /// The one function the hardware calls. A pig that has just been switched on is all zeros.
 /// Result: bits 0-7 legs as i8, 8-15 snout, 16-23 clip, bit 24 power off, 25 ears on, 26 eyes on,
-/// 27 collar light, 28-30 word just understood, 31 word heard but not followed.
+/// 27 collar light, 28 word heard but not followed.
 @export("pig_tick")
 pub fn pig_tick(mut p: Pig, w: u32) -> u32 {
     let a = p.tick(Senses.from_bits(w), if w & 64 != 0 { SHOP } else { HOME })
     let legs = if a.legs < 0 { (a.legs + 256).to_u32() } else { a.legs.to_u32() }
-    legs | (a.snout << 8) | (a.clip.code() << 16) | bit(a.power_off, 24) | bit(a.ears, 25) | bit(a.eyes, 26) | bit(a.light, 27) | (a.took.code() << 28) | bit(a.huh, 31)
+    legs | (a.snout << 8) | (a.clip.code() << 16) | bit(a.power_off, 24) | bit(a.ears, 25) | bit(a.eyes, 26) | bit(a.light, 27) | bit(a.huh, 28)
 }
 
 priv fn bit(on: bool, at: u32) -> u32 { if on { 1 << at } else { 0 } }
@@ -31,10 +32,19 @@ pub fn pig_mood(p: Pig) -> u32 {
     p.brain.mood.code() | (if p.brain.gait is .Dance { 256 } else { 0 }) | bit(p.brain.again, 9) | (p.brain.plan.code() << 10) | (p.brain.t << 16)
 }
 
+/// For showing: the word understood in the last tick, or 0.
+@export("pig_took")
+pub fn pig_took(p: Pig) -> u32 { p.brain.took().code() }
+
+/// For the simulator and a light that fades: how much of the time for a command is left, 0 to 1000.
+/// `w` is the reading, for its TRY-ME bit.
+@export("pig_patience")
+pub fn pig_patience(p: Pig, w: u32) -> u32 { p.brain.patience(if w & 64 != 0 { SHOP } else { HOME }) }
+
 priv fn Mood.code(m: Mood) -> u32 {
     match m {
         .Idle => 0, .Walk => 1, .Dance => 2, .Sniff => 3, .Sneeze => 4, .Cuddle => 5, .Kiss => 6,
         .Eat => 7, .Beg => 8, .Asleep => 9, .Ouch => 10, .Hello => 11, .Listen => 12, .Joy => 13,
-        .Jump => 14, .Flip => 15, .Tongue => 16, .Puff => 17, .Grump => 18, .Got => 19,
+        .Jump => 14, .Flip => 15, .Tongue => 16, .Puff => 17, .Grump => 18, .Got => 19, .Bedtime => 20, .Stir => 21,
     }
 }

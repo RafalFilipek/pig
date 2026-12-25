@@ -3,11 +3,11 @@ namespace pig
 // Laws of the pig. The brain is checked in every state it can reach, on a tempo a few ticks long;
 // the whole pig, debouncing included, is checked on random readings and the real tempo.
 
-const TINY: Tempo = Tempo { walk: 3, dance: 3, sneeze: 2, kiss: 2, eat: 2, jump: 2, flip: 2, face: 2, listen: 3, chirp: 1, got: 2, look: 2, voice: 1, gesture: 2, alone: 3, beg: 3, snore: 2, light_sleep: false }
+const TINY: Tempo = Tempo { walk: 3, dance: 3, sneeze: 2, kiss: 2, eat: 2, bedtime: 2, jump: 2, flip: 2, face: 2, listen: 3, chirp: 1, ask: 1, got: 2, look: 2, voice: 1, gesture: 2, alone: 2, beg: 2, snore: 1, light_sleep: false }
 
 /// A tick with some readings. In the broken variants one rule of the brain is taken away.
 @derive(Copy, Eq)
-priv enum Variant { Sound, NoMemory, NoStall, NoName }
+priv enum Variant { Sound, NoMemory, NoStall, NoName, Busy }
 
 @derive(Copy)
 priv struct AnyChild { v: Variant }
@@ -19,13 +19,15 @@ priv fn AnyChild.live(m: AnyChild, b: Brain, s: Senses) -> Brain {
         .NoMemory => Brain { was: Senses {}, ..b }.next(s, TINY),
         // Takes commands without hearing its name first.
         .NoName => Brain { mood: if b.mood is .Idle { .Listen } else { b.mood }, ..b }.next(s, TINY),
+        // Too busy playing to hear her name.
+        .Busy => b.next(Senses { word: if b.mood.on_legs() && s.word is .Dendi { .None } else { s.word }, ..s }, TINY),
         .NoStall => b.next(Senses { stall: false, ..s }, TINY),
     }
 }
 
 priv fn fits(w: Word, m: Mood) -> bool {
     match w {
-        .Dance => m is .Dance, .Come => m is .Walk, .Jump => m is .Jump, .Flip => m is .Flip, .Eat => m is .Eat, .Face => m is .Tongue | .Puff | .Grump,
+        .Dance => m is .Dance, .Come => m is .Walk, .Jump => m is .Jump, .Flip => m is .Flip, .Eat => m is .Eat, .Face => m is .Tongue | .Puff | .Grump, .Wake => m is .Joy, .Sleep => m is .Bedtime,
         .None | .Dendi | .Unknown => false,
     }
 }
@@ -33,8 +35,8 @@ priv fn fits(w: Word, m: Mood) -> bool {
 priv fn law(name: str) -> verify.FailureId { verify.FailureId.invariant("pig", verify.FailureKind.Custom(name.clone())) }
 
 /// Every reading there is.
-priv const READINGS: u32 = 1152
-priv fn reading(i: u32) -> Senses { Senses.from_bits(i & 63 | (i >> 6 & 1) << 7 | (i >> 7) << 8) }
+priv const READINGS: u32 = 1408
+priv fn reading(i: u32) -> Senses { Senses.from_bits(i & 63 | (i >> 6 & 1) << 7 | (if i >> 7 == 10 { 15 } else { i >> 7 }) << 8) }
 
 impl verify.Model<Brain, Senses> for AnyChild {
     fn init(_m: Self, mut out: Vec<Brain>) { out.push(Brain {}) }
@@ -43,43 +45,56 @@ impl verify.Model<Brain, Senses> for AnyChild {
     fn check(m: Self, b: Brain, mut broken: Vec<verify.FailureId>) {
         // Boredom: whatever is held down, forever, the pig goes quiet and lets go of the battery.
         // Every reading is tried: each one leads to a state that remembers it in `was`.
-        let q = b
-        for _ in 0..40 {
-            if q.act(TINY).power_off { break }
-            q = m.live(q, b.was)
+        for stall in [false, true] {
+            let q = b
+            for _ in 0..40 {
+                if q.act(TINY).power_off { break }
+                q = m.live(q, Senses { stall, ..b.was })
+            }
+            if !q.act(TINY).power_off { broken.push(law("battery")) }
         }
-        if !q.act(TINY).power_off { broken.push(law("battery")) }
         let deaf = !b.listens(TINY)
-        for i: u32 in 0..READINGS {
-            let s = reading(i)
+        for touches: u32 in 0..128 { let wordless = m.live(b, reading(touches)); for word: u32 in 0..11 {
+            let s = reading(touches + word * 128)
             let n = m.live(b, s)
             let a = n.act(TINY)
             // Fingers: blocked legs that were moving have stopped by the next order.
             if s.stall && b.mood.on_legs() && a.legs != 0 { broken.push(law("fingers")) }
             // Only walking, dancing, jumping and somersaults move the legs.
             if a.legs != 0 && !(n.mood is .Walk | .Dance | .Jump | .Flip) { broken.push(law("legs")) }
-            // Sleep ends with the button and nothing else.
+            // Sleep ends with the button or with the word for it, and nothing else. Her name only makes her stir.
             let pressed = s.button && !b.was.button
-            if b.mood is .Asleep && (n.mood is .Asleep) == pressed { broken.push(law("wake")) }
+            let fresh = !deaf && s.word != b.was.word
+            let abed = b.mood is .Asleep | .Stir
+            if abed && (n.mood is .Asleep | .Stir) == (pressed || (fresh && s.word is .Wake)) { broken.push(law("wake")) }
+            if b.mood is .Asleep && n.mood is .Stir && !(fresh && s.word is .Dendi) { broken.push(law("stir")) }
+            // Waking up is only waking up.
+            if abed && a.legs != 0 { broken.push(law("still")) }
+            // Her name stops everything at once: legs, music and games, and she listens.
+            if fresh && s.word is .Dendi && !pressed && !(s.stall && b.mood.on_legs()) {
+                if !(n.mood is .Listen | .Stir) || n.t != 0 || a.legs != 0 || a.snout != 0 { broken.push(law("name stops")) }
+            }
             // A voice alone sets the legs going only after the name; anything else takes a pat.
             let patted = s.back && !b.was.back
             let starts = n.mood.on_legs() && !b.mood.on_legs()
             if starts && !patted && !(b.mood is .Got && b.plan == n.mood) { broken.push(law("name")) }
             // She gets a plan only from a command in the listening time, the one that was said, and keeps it.
+            if n.mood is .Bedtime && !(b.mood is .Bedtime) && !(b.mood is .Got && b.plan is .Bedtime) { broken.push(law("bedtime")) }
             if n.mood is .Got && !(b.mood is .Got) && !(b.mood is .Listen && !deaf && fits(s.word, n.plan)) { broken.push(law("plan")) }
             if n.mood is .Got && b.mood is .Got && n.plan != b.plan { broken.push(law("plan")) }
             // Unknown words start nothing, and win more listening time only once.
-            if s.word is .Unknown && !(n.mood is .Listen) && n.mood != m.live(b, Senses { word: Word.None, ..s }).mood { broken.push(law("unknown")) }
-            if b.mood is .Listen && b.again && n.mood is .Listen && n.t == 0 { broken.push(law("once")) }
+            if s.word is .Unknown && !(n.mood is .Listen) && n.mood != wordless.mood { broken.push(law("unknown")) }
+            if b.mood is .Listen && b.again && n.mood is .Listen && n.t == 0 && !(s.word is .Dendi) { broken.push(law("once")) }
             // Funny faces come only from the command, and a pat never starts a jump.
             if n.mood is .Tongue | .Puff | .Grump && !(b.mood is .Tongue | .Puff | .Grump) && !(b.mood is .Got && b.plan == n.mood) { broken.push(law("face")) }
             if n.mood is .Jump | .Flip && b.mood != n.mood && !(b.mood is .Got && b.plan == n.mood) { broken.push(law("jump")) }
             // Without the bottle she eats only when called to.
             if n.mood is .Eat && !(b.mood is .Eat) && !s.mouth && !(b.mood is .Got && b.plan is .Eat) { broken.push(law("eat")) }
-            // With the microphone off, words change nothing.
-            if deaf && !(s.word is .None) && n.mood != m.live(b, Senses { word: Word.None, ..s }).mood { broken.push(law("deaf")) }
-            if a.power_off && (a.legs != 0 || a.snout != 0 || a.ears || a.eyes) { broken.push(law("power")) }
-        }
+            // Over her own answer no word counts; while she is busy only her name does, asleep also the waking word.
+            let minded = !deaf && (b.mood is .Listen || s.word is .Dendi || (abed && s.word is .Wake))
+            if !minded && !(s.word is .None) && n.mood != wordless.mood { broken.push(law("deaf")) }
+            if a.power_off && (a.legs != 0 || a.snout != 0 || a.eyes || !(a.clip is .None | .Hush)) { broken.push(law("power")) }
+        } }
     }
 }
 
@@ -99,6 +114,8 @@ test "no child can break the laws, whatever it presses" {
 
 test "the laws notice a pig that reacts to stuck sensors" { verify.breaks("stuck", explored(.NoMemory), .{}).assert_caught() }
 test "the laws notice a pig that ignores blocked legs" { verify.breaks("stall", explored(.NoStall), .{}).assert_caught() }
+
+test "the laws notice a pig that dances on when called" { verify.breaks("busy", explored(.Busy), .{}).assert_caught() }
 
 test "the laws notice a pig that dances to the television" { verify.breaks("name", explored(.NoName), .{}).assert_caught() }
 

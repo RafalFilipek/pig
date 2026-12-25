@@ -20,7 +20,7 @@ for track, lines in cuts.items():
         i0, i1 = max(left, loud[0] - 3), min(right, loud[-1] + 6)
         s = list(x[i0 * F:(i1 + 1) * F]); speech = [env[i] for i in range(i0, i1 + 1) if env[i] > top - 25]
         level = 10 * math.log10(sum(10 ** (e / 10) for e in speech) / len(speech))
-        gain = 10 ** (((-28 if name == "sleep_1" else -20) - level) / 20); peak = max(abs(v) for v in s); gain = min(gain, .89 / peak)
+        gain = 10 ** (((-28 if name.startswith("sleep_") else -20) - level) / 20); peak = max(abs(v) for v in s); gain = min(gain, .89 / peak)
         fade = int(R * .012)
         for i in range(fade):
             g = .5 - .5 * math.cos(math.pi * i / fade); s[i] *= g; s[-1 - i] *= g

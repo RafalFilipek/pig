@@ -26,11 +26,11 @@ priv fn hum(mut e: Ear, from: [f32; 2], to: [f32; 2], len: u32, gain: f32) -> He
 }
 
 priv fn deaf() -> Ear {
-    let quiet = Voice { word: 0, who: 0, len: 0, marks: [0.0; 1560] }
+    let quiet = Voice { word: 0, who: 0, len: 0, marks: [0.0; 2080] }
     Ear {
-        known: [quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone()],
-        now: quiet.clone(), last: quiet.clone(), pcm: [0.0; 400], filled: 0, room: 0.0, level: 0.0, frames: 0, loud: 0, quiet: 0, phase: 0, score: 0.0, limit: 0.0,
-        re: [0.0; 512], im: [0.0; 512], mel: [0.0; 20], hiss: [0.0; 20], peak: 0.0, above: [0.0; 121], row: [0.0; 121],
+        known: [quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone(), quiet.clone()],
+        now: quiet.clone(), last: quiet.clone(), pcm: [0.0; 400], filled: 0, room: 0.0, level: 0.0, frames: 0, loud: 0, quiet: 0, phase: 0, wary: 0, score: 0.0, limit: 0.0,
+        re: [0.0; 512], im: [0.0; 512], mel: [0.0; 20], hiss: [0.0; 20], peak: 0.0, above: [0.0; 161], row: [0.0; 161],
     }
 }
 
@@ -83,6 +83,37 @@ test "ear: other words, clicks, silence and long talk are not commands" {
     assert hum(mut e, [300.0, 900.0], [500.0, 2200.0], 1200, 0.1) == .Nothing
     assert hum(mut e, [300.0, 900.0], [500.0, 2200.0], 8000, 0.0) == .Nothing
     assert hum(mut e, [300.0, 900.0], [500.0, 2200.0], 40000, 0.1) == .Nothing
+}
+
+/// Two hums with `gap` samples of silence between them.
+priv fn phrase(mut e: Ear, gap: u32, len: u32) -> (Heard, u32) {
+    let heard = Heard.Nothing
+    let ends: u32 = 0
+    let angle: f32 = 0.0
+    for i: u32 in 0..20000 + 2 * len + gap {
+        let at = i.to_i64() - 8000
+        let first = at >= 0 && at < len.to_i64()
+        let second = at >= (len + gap).to_i64() && at < (2 * len + gap).to_i64()
+        let part = if first { at.to_f32() / len.to_f32() } else { (at - (len + gap).to_i64()).to_f32() / len.to_f32() }
+        if first || second { angle += (if first { 500.0 + 700.0 * part } else { 1600.0 - 600.0 * part }) * 0.00039269908 }
+        if angle > 6.2831853 { angle -= 6.2831853 }
+        let h = e.hear([if first || second { 0.1 * std.f32.sin(angle) } else { 0.0 }])
+        if h != .Nothing { heard = h; ends += 1 }
+    }
+    (heard, ends)
+}
+
+test "ear: a command of two words is one phrase" {
+    let e = taught()
+    for n: u32 in 0..3 {
+        let (heard, ends) = phrase(mut e, 1600 + n * 500, 5600 + n * 400)
+        assert ends == 1 && heard != .Nothing
+        e.learn(9, 0, n)
+    }
+    // Gaps of 80 to 220 ms, up to 1.3 s in all.
+    for (gap, len) in [(1280u32, 5600u32), (2400, 6000), (3520, 7000)] { assert phrase(mut e, gap, len).0 == Heard.Known { word: 9 } && phrase(mut e, gap, len).1 == 1 }
+    // Its first half alone is not the command.
+    assert hum(mut e, [500.0, 500.0], [1200.0, 1200.0], 5600, 0.05) != Heard.Known { word: 9 }
 }
 
 test "ear: a word cut by the pig's own noise is forgotten" {

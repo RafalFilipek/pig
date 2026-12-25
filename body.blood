@@ -2,7 +2,7 @@ namespace pig
 
 /// Sounds. The player starts the named clip at once, cutting off the one before.
 @derive(Copy, Eq, Hash, Show)
-pub enum Clip { None, Hush, Oink, Whine, Snore, Sniff, Sneeze, Purr, Kiss, Slurp, Music, Ouch, WalkMode, DanceMode, Joy, Jump, Flip, Face, Yes, Got, Huh }
+pub enum Clip { None, Hush, Oink, Whine, Snore, Sniff, Sneeze, Purr, Kiss, Slurp, Music, Ouch, WalkMode, DanceMode, Joy, Jump, Flip, Face, Yes, Got, Huh, Yawn, Lullaby, Stir }
 
 /// The number the sound chip knows a clip by.
 pub fn Clip.code(c: Clip) -> u32 {
@@ -10,6 +10,7 @@ pub fn Clip.code(c: Clip) -> u32 {
         .None => 0, .Hush => 1, .Oink => 2, .Whine => 3, .Snore => 4, .Sniff => 5, .Sneeze => 6,
         .Purr => 7, .Kiss => 8, .Slurp => 9, .Music => 10, .Ouch => 11, .WalkMode => 12, .DanceMode => 13, .Joy => 14,
         .Jump => 15, .Flip => 16, .Face => 17, .Yes => 18, .Got => 19, .Huh => 20,
+        .Yawn => 21, .Lullaby => 22, .Stir => 23,
     }
 }
 
@@ -21,16 +22,15 @@ pub struct Act {
     /// Snout motor in percent.
     pub snout: u32 = 0,
     pub clip: Clip = Clip.None,
-    /// The pig is deep asleep: cut the power until the collar button. Never in the shop, where a touch must wake her.
+    /// The pig is deep asleep: cut the power of the motors, the speaker and the camera. Only the collar
+    /// button and a low-power ear stay on. Never in the shop, where a touch must wake her.
     pub power_off: bool = false,
     /// Microphone and camera wanted; the hardware may cut their power otherwise.
     pub ears: bool = false,
     pub eyes: bool = false,
     /// The collar light: she heard her name and waits. She answers with a chirp and listens after it.
     pub light: bool = false,
-    /// A word was understood in this tick, or was heard and not followed: an unknown one, or a
-    /// command without the name. For showing, not for the motors.
-    pub took: Word = Word.None,
+    /// A word was heard and not followed: an unknown one, or a command without the name. For showing, not for the motors.
     pub huh: bool = false,
 }
 
@@ -40,7 +40,7 @@ pub const LEGS_SLEW: i32 = 6
 
 /// The choreography: a pure function of the mood and the time in it.
 pub fn Brain.act(b: Brain, tempo: Tempo) -> Act {
-    Act { ears: b.listens(tempo), eyes: b.looks(tempo), light: b.mood is .Listen, took: b.took(), ..b.moves(tempo) }
+    Act { ears: b.listens(tempo), eyes: b.looks(tempo), light: b.mood is .Listen | .Stir, ..b.moves(tempo) }
 }
 
 priv fn Brain.moves(b: Brain, tempo: Tempo) -> Act {
@@ -67,6 +67,8 @@ priv fn Brain.moves(b: Brain, tempo: Tempo) -> Act {
             let done = t >= tempo.snore
             Act { clip: if done { .Hush } else { cue(t % 400 == 100, .Snore) }, power_off: done && !tempo.light_sleep }
         }
+        .Bedtime => Act { clip: if t == 0 { .Yawn } else { cue(t == 200, .Lullaby) } },
+        .Stir => Act { clip: cue(t == 0, .Stir) },
         .Ouch => Act { clip: cue(t == 0, .Ouch) },
         .Listen => Act { clip: cue(t == 0, if b.again { .Huh } else { .Yes }) },
         .Got => Act { clip: cue(t == 0, .Got) },

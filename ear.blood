@@ -14,27 +14,27 @@ const BANDS: u64 = 20
 /// Numbers in one fingerprint: relative loudness and 12 cepstral coefficients.
 const MARKS: u64 = 13
 /// The longest word, in fingerprints. Anything longer is talk that is not meant for the pig.
-const LONGEST: u64 = 120
+const LONGEST: u64 = 160
 const SHORTEST: u64 = 24
 /// Fingerprints kept from before the voice got loud, so that a soft beginning is not lost.
 const LEAD: u64 = 8
-/// This much silence ends a word.
-const PAUSE: u64 = 22
-/// How many words she can learn: her name and six commands.
-pub const WORDS: u64 = 7
+/// This much silence ends a word. Longer than the gap inside "pora spać", which is one word to her.
+const PAUSE: u64 = 30
+/// How many words she can learn: her name and eight commands.
+pub const WORDS: u64 = 9
 const EACH: u64 = 3
 /// Learned examples: every word from each of two people, three times.
-pub const EXAMPLES: u64 = 42
+pub const EXAMPLES: u64 = 54
 /// Ways of saying a word: one for each word and person.
-const WAYS: u64 = 14
+const WAYS: u64 = 18
 
 @repr(C)
-pub struct Voice { pub word: u32, pub who: u32, pub len: u32, pub marks: [f32; 1560] }
+pub struct Voice { pub word: u32, pub who: u32, pub len: u32, pub marks: [f32; 2080] }
 
 /// Starts as all zeros.
 @repr(C)
 pub struct Ear {
-    pub known: [Voice; 42],
+    pub known: [Voice; 54],
     /// The word in progress and the last whole one.
     pub now: Voice,
     pub last: Voice,
@@ -48,6 +48,8 @@ pub struct Ear {
     pub quiet: u32,
     /// 0 waiting, 1 inside a word, 2 talk that is too long.
     pub phase: u32,
+    /// While she sings or talks herself, only a clear word counts.
+    pub wary: u32,
     pub score: f32,
     pub limit: f32,
     pub re: [f32; 512],
@@ -56,8 +58,8 @@ pub struct Ear {
     /// The room's own spectrum, and the strongest band of late.
     pub hiss: [f32; 20],
     pub peak: f32,
-    pub above: [f32; 121],
-    pub row: [f32; 121],
+    pub above: [f32; 161],
+    pub row: [f32; 161],
 }
 
 /// What a stretch of sound held.
@@ -79,7 +81,7 @@ pub fn Ear.hear(mut e: Ear, sound: [f32]) -> Heard {
     heard
 }
 
-/// Remembers the last word as example `nth` (0 to 2) of `word` (1 to 7), said by person `who` (0 or 1).
+/// Remembers the last word as example `nth` (0 to 2) of `word` (1 to 9), said by person `who` (0 or 1).
 pub fn Ear.learn(mut e: Ear, word: u32, who: u32, nth: u32) {
     let at = who.to_u64() * EXAMPLES / 2 + (word.to_u64() - 1) * EACH + nth.to_u64()
     copy(e.last, mut e.known[at])
@@ -237,7 +239,7 @@ priv fn Ear.recall(mut e: Ear) -> Heard {
         for i in 0..n { e.last.marks[i * MARKS + c] -= mean }
     }
     // Each person's way of saying a word stands on its own; words compete across people.
-    let best: [f32; 14] = [FAR; 14]
+    let best: [f32; 18] = [FAR; 18]
     for k in 0..EXAMPLES {
         if e.known[k].len == 0 { continue }
         let way = k / EACH
@@ -248,7 +250,7 @@ priv fn Ear.recall(mut e: Ear) -> Heard {
     let rival = FAR
     for w in 0..WAYS { if w % WORDS != way % WORDS { rival = std.num.min(rival, best[w]) } }
     e.score = best[way]
-    e.limit = e.spread(way)
+    e.limit = e.spread(way) * (if e.wary != 0 { WARY } else { 1.0 })
     if best[way] < e.limit && best[way] * CLEAR < rival { .Known { word: (way % WORDS + 1).to_u32() } } else { .Stranger }
 }
 
@@ -260,6 +262,8 @@ const FAR: f32 = 1000000.0
 const CLEAR: f32 = 1.1
 /// How far beyond the differences between its own examples a word may stray.
 const SLACK: f32 = 1.9
+/// How much stricter that is over her own sounds.
+const WARY: f32 = 0.85
 
 /// The largest distance at which a sound still counts, from how much one person's examples differ.
 priv fn Ear.spread(mut e: Ear, way: u64) -> f32 {
@@ -276,7 +280,7 @@ priv fn Ear.spread(mut e: Ear, way: u64) -> f32 {
 }
 
 /// Average difference between two words along the best stretching of time.
-priv fn distance(a: Voice, b: Voice, mut above: [f32; 121], mut row: [f32; 121]) -> f32 {
+priv fn distance(a: Voice, b: Voice, mut above: [f32; 161], mut row: [f32; 161]) -> f32 {
     let n = a.len.to_u64()
     let m = b.len.to_u64()
     if n > m * 2 || m > n * 2 { return FAR }
@@ -308,6 +312,8 @@ pub fn ear_hear(mut e: Ear, sound: [f32]) -> u32 {
 }
 @export("ear_learn")
 pub fn ear_learn(mut e: Ear, word: u32, who: u32, nth: u32) { e.learn(word, who, nth) }
+@export("ear_wary")
+pub fn ear_wary(mut e: Ear, on: u32) { e.wary = on }
 @export("ear_deafen")
 pub fn ear_deafen(mut e: Ear) { e.deafen() }
 /// Loudness above the room, in decibels, for a level meter.
